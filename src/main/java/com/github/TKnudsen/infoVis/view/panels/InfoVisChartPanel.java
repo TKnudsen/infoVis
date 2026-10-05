@@ -5,6 +5,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.ComponentEvent;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -20,6 +21,7 @@ import com.github.TKnudsen.infoVis.view.chartLayouts.ChartRectangleLayout;
 import com.github.TKnudsen.infoVis.view.interaction.IToolTipPaintable;
 import com.github.TKnudsen.infoVis.view.interaction.handlers.TooltipHandler;
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
+import com.github.TKnudsen.infoVis.view.panels.buttons.ChartButton;
 import com.github.TKnudsen.infoVis.view.tools.ComponentTools;
 
 /**
@@ -31,6 +33,27 @@ import com.github.TKnudsen.infoVis.view.tools.ComponentTools;
  * @since 2016
  */
 public class InfoVisChartPanel extends JPanel implements IToolTipPaintable {
+
+	@Override
+	protected void processMouseEvent(MouseEvent e) {
+		if (dispatchToButtons(e))
+			return;
+		super.processMouseEvent(e);
+	}
+
+	@Override
+	protected void processMouseMotionEvent(MouseEvent e) {
+		if (dispatchToButtons(e))
+			return;
+		super.processMouseMotionEvent(e);
+	}
+
+	private boolean dispatchToButtons(MouseEvent e) {
+		for (ChartButton button : getChartPainters(ChartButton.class))
+			if (button.handle(e))
+				return true;
+		return false;
+	}
 
 	/**
 	 * 

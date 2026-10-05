@@ -6,7 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.Stroke;
 import java.awt.geom.Line2D;
 
-import com.github.TKnudsen.infoVis.view.painters.primitives.CirclePainter;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.CirclePainter;
 import com.github.TKnudsen.infoVis.view.tools.BasicStrokeTools;
 
 /**
