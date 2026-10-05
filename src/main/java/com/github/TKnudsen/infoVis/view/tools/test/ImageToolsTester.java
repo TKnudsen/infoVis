@@ -8,7 +8,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
-import com.github.TKnudsen.infoVis.view.painters.primitives.CirclePainter;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.CirclePainter;
 import com.github.TKnudsen.infoVis.view.panels.InfoVisChartPanel;
 import com.github.TKnudsen.infoVis.view.tools.ImageTools;
 

@@ -95,7 +95,7 @@ public class TriangularPlasticPainter extends ChartPainter {
 
 	@Override
 	public void setRectangle(Rectangle2D rectangle) {
-		setRectangle(rectangle);
+		super.setRectangle(rectangle);
 
 		if (rectangle == null)
 			return;

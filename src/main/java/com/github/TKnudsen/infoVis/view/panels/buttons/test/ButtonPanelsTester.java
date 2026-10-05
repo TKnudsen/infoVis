@@ -23,6 +23,7 @@ import com.github.TKnudsen.infoVis.view.panels.buttons.PlusButtonPanel;
  * </p>
  *
  * @version 1.0
+ * @since 2026
  */
 public class ButtonPanelsTester {
 

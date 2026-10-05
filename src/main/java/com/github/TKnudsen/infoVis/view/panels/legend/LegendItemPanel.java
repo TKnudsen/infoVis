@@ -7,7 +7,7 @@ import java.awt.GridLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
-import com.github.TKnudsen.infoVis.view.painters.primitives.RectanglePainter;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.RectanglePainter;
 import com.github.TKnudsen.infoVis.view.panels.InfoVisChartPanel;
 import com.github.TKnudsen.infoVis.view.panels.QuadraticPanel;
 

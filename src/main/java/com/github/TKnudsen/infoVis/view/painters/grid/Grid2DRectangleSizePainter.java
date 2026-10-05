@@ -2,7 +2,7 @@ package com.github.TKnudsen.infoVis.view.painters.grid;
 
 import java.awt.geom.Rectangle2D;
 
-import com.github.TKnudsen.infoVis.view.painters.primitives.RectanglePainter;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.RectanglePainter;
 
 /**
  * A grid of {@link RectanglePainter}s whose sizes vary within their cell,
