@@ -31,7 +31,7 @@ import javax.swing.SwingWorker;
 
 import com.github.TKnudsen.ComplexDataObject.model.tools.MathFunctions;
 import com.github.TKnudsen.infoVis.view.frames.SVGFrame;
-import com.github.TKnudsen.infoVis.view.painters.primitives.RectanglePainter;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.RectanglePainter;
 import com.github.TKnudsen.infoVis.view.panels.InfoVisChartPanel;
 import com.github.TKnudsen.infoVis.view.panels.QuadraticPanel;
 

@@ -9,9 +9,9 @@ import java.util.Set;
 
 import com.github.TKnudsen.ComplexDataObject.model.tools.MathFunctions;
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.CirclePainter;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.RectanglePainter;
 import com.github.TKnudsen.infoVis.view.painters.grid.Grid2DPainterPainter;
-import com.github.TKnudsen.infoVis.view.painters.primitives.CirclePainter;
-import com.github.TKnudsen.infoVis.view.painters.primitives.RectanglePainter;
 
 /**
  * <p>

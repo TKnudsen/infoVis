@@ -1,4 +1,4 @@
-package com.github.TKnudsen.infoVis.view.painters.primitives;
+package com.github.TKnudsen.infoVis.view.painters.glyph.primitives;
 
 import java.awt.Color;
 import java.awt.Graphics2D;

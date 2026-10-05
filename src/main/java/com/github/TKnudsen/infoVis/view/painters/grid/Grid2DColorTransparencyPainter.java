@@ -2,7 +2,7 @@ package com.github.TKnudsen.infoVis.view.painters.grid;
 
 import java.awt.Color;
 
-import com.github.TKnudsen.infoVis.view.painters.primitives.RectanglePainter;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.RectanglePainter;
 import com.github.TKnudsen.infoVis.view.tools.ColorTools;
 
 /**

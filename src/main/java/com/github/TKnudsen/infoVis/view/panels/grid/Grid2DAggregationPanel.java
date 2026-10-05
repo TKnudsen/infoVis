@@ -10,8 +10,8 @@ import java.util.function.Function;
 
 import com.github.TKnudsen.ComplexDataObject.model.tools.StatisticsSupport;
 import com.github.TKnudsen.infoVis.view.interaction.IClickSelection;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.RectanglePainter;
 import com.github.TKnudsen.infoVis.view.painters.grid.Grid2DPainterPainter;
-import com.github.TKnudsen.infoVis.view.painters.primitives.RectanglePainter;
 import com.github.TKnudsen.infoVis.view.panels.InfoVisChartPanel;
 
 /**
