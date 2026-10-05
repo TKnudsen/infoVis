@@ -7,7 +7,6 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionAdapter;
 import java.awt.event.MouseMotionListener;
-import java.util.Collections;
 import java.util.List;
 
 import com.github.TKnudsen.infoVis.view.interaction.IClickSelection;
@@ -18,17 +17,17 @@ import de.javagl.selection.SelectionModel;
  * <p>
  * Mouse-move-driven counterpart to {@link SelectionHandler}: instead of
  * committing a persistent choice on click/drag, it continuously updates a
- * {@link SelectionModel} with whatever element is currently under the cursor
+ * {@link SelectionModel} with all elements currently under the cursor
  * (empty once the cursor leaves), for transient hover highlighting.
  * </p>
  *
  * <p>
  * Reuses {@link SelectionModel} rather than inventing a separate "highlight
- * model" type: the interface itself (add/remove/set/clear a named subset,
- * fire change events) has no notion of how membership was decided, so the
- * exact same, already-proven plumbing works equally well for a hover-driven
- * subset as for a click-driven one. Pass a model dedicated to highlighting
- * (not the one used for real selection) so the two states stay independent.
+ * model" type: the interface itself (add/remove/set/clear a named subset, fire
+ * change events) has no notion of how membership was decided, so the exact
+ * same, already-proven plumbing works equally well for a hover-driven subset as
+ * for a click-driven one. Pass a model dedicated to highlighting (not the one
+ * used for real selection) so the two states stay independent.
  * </p>
  *
  * @version 1.00
@@ -85,10 +84,11 @@ public class HighlightHandler<T> extends InteractionHandler {
 		List<T> elements = hoverSelection.getElementsAtPoint(p);
 		if (elements == null || elements.isEmpty())
 			highlightModel.clear();
-		else
-			// only ever one element highlighted at a time, even if the hit test
-			// (e.g. overplotted points) returns several
-			highlightModel.setSelection(Collections.singletonList(elements.get(0)));
+		else {
+			if (elements.size() > 1)
+				System.err.println("HighlightHandler: " + elements.size() + " elements hovered at once");
+			highlightModel.setSelection(elements);
+		}
 	}
 
 	@Override
