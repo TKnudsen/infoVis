@@ -23,7 +23,6 @@ public class MinusPainter extends ButtonPainter {
 		super(focusedColor, notFocusedColor);
 
 		this.minusColor = minusColor;
-		setBackgroundPaint(null);
 		setDrawOutline(false);
 
 		circlePainter = new CirclePainter();

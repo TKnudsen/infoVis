@@ -345,7 +345,8 @@ public class InfoVisChartPanel extends JPanel implements IToolTipPaintable {
 
 		if (chartPainters != null && backgroundColor != null) {
 			for (ChartPainter chartPainter : chartPainters) {
-				chartPainter.setBackgroundPaint(null);
+				if (!(chartPainter instanceof ChartButton))
+					chartPainter.setBackgroundPaint(null);
 			}
 		}
 	}
