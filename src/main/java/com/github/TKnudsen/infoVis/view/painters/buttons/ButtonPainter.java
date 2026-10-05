@@ -39,11 +39,8 @@ public abstract class ButtonPainter extends ChartPainter implements IFocusedStat
 		Color c = g2.getColor();
 		Stroke stroke = g2.getStroke();
 
-		if (focused) {
-			g2.setColor(focusedColor);
-			g2.fill(getRectangle());
-		} else {
-			g2.setColor(notFocusedColor);
+		if (getBackgroundPaint() != null) {
+			g2.setColor(focused ? focusedColor : notFocusedColor);
 			g2.fill(getRectangle());
 		}
 

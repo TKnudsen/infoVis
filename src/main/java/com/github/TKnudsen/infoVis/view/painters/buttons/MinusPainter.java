@@ -7,7 +7,7 @@ import java.awt.Stroke;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 
-import com.github.TKnudsen.infoVis.view.painters.primitives.CirclePainter;
+import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.CirclePainter;
 
 /**
  * @version 1.0
