@@ -21,7 +21,6 @@ public class FilterPainter extends ButtonPainter {
 		super(focusedColor, notFocusedColor);
 
 		this.filterColor = filterColor;
-		setBackgroundPaint(null);
 		setDrawOutline(false);
 	}
 

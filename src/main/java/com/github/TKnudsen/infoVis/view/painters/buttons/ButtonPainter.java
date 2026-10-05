@@ -27,6 +27,7 @@ public abstract class ButtonPainter extends ChartPainter implements IFocusedStat
 		this.notFocusedColor = notFocusedColor;
 
 		this.focused = false;
+		setBackgroundPaint(notFocusedColor);
 	}
 
 	@Override
