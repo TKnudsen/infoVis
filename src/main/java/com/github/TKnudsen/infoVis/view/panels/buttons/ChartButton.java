@@ -27,7 +27,7 @@ public class ChartButton extends ChartPainter {
 
 	private final InfoVisChartPanel host;
 	private final ButtonPainter painter;
-	private final int size;
+	private int size;
 	private boolean hoverOnly;
 	private final Runnable onClick;
 	private boolean hostHovered = false;
@@ -124,6 +124,16 @@ public class ChartButton extends ChartPainter {
 	public void setHoverOnly(boolean hoverOnly) {
 		this.hoverOnly = hoverOnly;
 		host.repaint();
+	}
+
+	/** Lets a caller rescale buttons relative to its own size (e.g. on resize), since the panel's size isn't known yet at construction. */
+	public void setSize(int size) {
+		this.size = size;
+		host.repaint();
+	}
+
+	public int getSize() {
+		return size;
 	}
 
 	@Override
