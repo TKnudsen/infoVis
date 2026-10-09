@@ -85,8 +85,6 @@ public class HighlightHandler<T> extends InteractionHandler {
 		if (elements == null || elements.isEmpty())
 			highlightModel.clear();
 		else {
-			if (elements.size() > 1)
-				System.err.println("HighlightHandler: " + elements.size() + " elements hovered at once");
 			highlightModel.setSelection(elements);
 		}
 	}

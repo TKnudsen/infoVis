@@ -134,8 +134,7 @@ public class DisplayTools {
 		// rounding centerX-radius and radius*2 to int separately (as g2.fillOval
 		// requires) can shift the rendered center off centerX/centerY by up to
 		// half a pixel independently on each axis.
-		Ellipse2D.Double ellipse = new Ellipse2D.Double(centerX - radius, centerY - radius, radius * 2.0,
-				radius * 2.0);
+		Ellipse2D.Double ellipse = new Ellipse2D.Double(centerX - radius, centerY - radius, radius * 2.0, radius * 2.0);
 
 		if (fill)
 			g2.fill(ellipse);
@@ -1082,9 +1081,9 @@ public class DisplayTools {
 
 	/**
 	 * Draws a complete straight arrow: a shaft ending at {@code (x, y)}, plus a
-	 * {@link #drawArrow(Graphics2D, float, float, float, float, float) head} at
-	 * the same point. The shaft runs backward from the tip along the same
-	 * direction as the head, so the two form a single visual arrow.
+	 * {@link #drawArrow(Graphics2D, float, float, float, float, float) head} at the
+	 * same point. The shaft runs backward from the tip along the same direction as
+	 * the head, so the two form a single visual arrow.
 	 *
 	 * @param g2           the Graphics2D context (non-null)
 	 * @param x            x-coordinate of the arrow's tip
@@ -1111,24 +1110,23 @@ public class DisplayTools {
 	/**
 	 * Draws a quadratic-curve arrow from {@code (x1, y1)} to {@code (x2, y2)},
 	 * bowed sideways by {@code curveRate}, with a filled {@link #drawArrow}
-	 * arrowhead at the end point. Optionally labels the curve at its control
-	 * point.
+	 * arrowhead at the end point. Optionally labels the curve at its control point.
 	 *
-	 * @param g2               the Graphics2D context (non-null)
-	 * @param x1               x-coordinate of the curve's start
-	 * @param y1               y-coordinate of the curve's start
-	 * @param x2               x-coordinate of the curve's end (and the
-	 *                         arrowhead's tip)
-	 * @param y2               y-coordinate of the curve's end (and the
-	 *                         arrowhead's tip)
-	 * @param curveRate        how far the curve bows away from the straight line
-	 *                         between the two points, as a fraction of their
-	 *                         distance; 0 draws a straight line
-	 * @param arrowLength      length of the arrowhead
+	 * @param g2                the Graphics2D context (non-null)
+	 * @param x1                x-coordinate of the curve's start
+	 * @param y1                y-coordinate of the curve's start
+	 * @param x2                x-coordinate of the curve's end (and the arrowhead's
+	 *                          tip)
+	 * @param y2                y-coordinate of the curve's end (and the arrowhead's
+	 *                          tip)
+	 * @param curveRate         how far the curve bows away from the straight line
+	 *                          between the two points, as a fraction of their
+	 *                          distance; 0 draws a straight line
+	 * @param arrowLength       length of the arrowhead
 	 * @param arrowBreadthRatio ratio of arrowhead breadth to length; 0.5 is a
-	 *                         reasonable starting point
-	 * @param label            optional label drawn at the curve's control point
-	 *                         (may be {@code null})
+	 *                          reasonable starting point
+	 * @param label             optional label drawn at the curve's control point
+	 *                          (may be {@code null})
 	 */
 	public static void drawCurvedArrow(Graphics2D g2, float x1, float y1, float x2, float y2, float curveRate,
 			float arrowLength, float arrowBreadthRatio, String label) {
