@@ -79,6 +79,8 @@ public class DendrogramPainter<T> extends ChartPainter
 	private float selectionOutlineWidth = 2f;
 	private Color highlightColor = Color.ORANGE;
 	private float highlightOutlineWidth = 3f;
+	/** Overrides {@link #highlightColor} with a per-node color (e.g. the node's own fill color) if set. */
+	private Function<? super T, Color> highlightColorFunction;
 
 	private Function<? super T, Color> fillColorFunction = n -> frontierColor;
 	private Function<? super T, Boolean> selectedFunction;
@@ -88,6 +90,60 @@ public class DendrogramPainter<T> extends ChartPainter
 
 	private double minRadius = 4;
 	private double maxRadius = 40;
+
+	public void setMinRadius(double minRadius) {
+		this.minRadius = minRadius;
+	}
+
+	public double getMinRadius() {
+		return minRadius;
+	}
+
+	public void setMaxRadius(double maxRadius) {
+		this.maxRadius = maxRadius;
+	}
+
+	public double getMaxRadius() {
+		return maxRadius;
+	}
+
+	/**
+	 * Ancestor/child-indicator dot sizes -- deliberately NOT derived from
+	 * {@link #minRadius}/{@link #maxRadius}: those size the actual frontier
+	 * circles to whatever a caller's content needs to stay legible (a pose
+	 * thumbnail wants a much bigger minimum than a plain dot), but the
+	 * indicator dots are a lightweight preview and should stay small
+	 * regardless of how big the real circles are.
+	 */
+	private double ancestorDotRadius = 6;
+	private double childDotRadius = 3;
+
+	public void setAncestorDotRadius(double ancestorDotRadius) {
+		this.ancestorDotRadius = ancestorDotRadius;
+	}
+
+	public double getAncestorDotRadius() {
+		return ancestorDotRadius;
+	}
+
+	public void setChildDotRadius(double childDotRadius) {
+		this.childDotRadius = childDotRadius;
+	}
+
+	public double getChildDotRadius() {
+		return childDotRadius;
+	}
+
+	/** Radius of a filtered-out frontier node's outline (see {@link #drawFrontierNodes}); defaults to twice {@link #ancestorDotRadius}, but independent of it from then on. */
+	private double filteredFrontierOutlineRadius = ancestorDotRadius * 2;
+
+	public void setFilteredFrontierOutlineRadius(double filteredFrontierOutlineRadius) {
+		this.filteredFrontierOutlineRadius = filteredFrontierOutlineRadius;
+	}
+
+	public double getFilteredFrontierOutlineRadius() {
+		return filteredFrontierOutlineRadius;
+	}
 
 	/**
 	 * Whether to preview, for every currently-visible frontier node, where its
@@ -255,6 +311,11 @@ public class DendrogramPainter<T> extends ChartPainter
 		recomputeFrontier();
 	}
 
+	/** @return every node currently drawn (frontier nodes; not ancestor/child-indicator dots) */
+	public List<T> getVisibleNodes() {
+		return visibleNodes;
+	}
+
 	private void recomputeFrontier() {
 		if (root == null) {
 			frontier = Collections.emptySet();
@@ -342,6 +403,11 @@ public class DendrogramPainter<T> extends ChartPainter
 
 	public void setHighlightColor(Color highlightColor) {
 		this.highlightColor = highlightColor;
+	}
+
+	/** @see #highlightColorFunction */
+	public void setHighlightColorFunction(Function<? super T, Color> highlightColorFunction) {
+		this.highlightColorFunction = highlightColorFunction;
 	}
 
 	public void setRadiusRange(double minRadius, double maxRadius) {
@@ -458,8 +524,11 @@ public class DendrogramPainter<T> extends ChartPainter
 
 				double r = childDotRadius();
 				Color childBase = fillColorFunction == null ? edgeColor.darker() : fillColorFunction.apply(child);
-				Color dotColor = dimmed ? ColorTools.setAlpha(childBase, 0.2f) : childBase;
-				DisplayTools.drawPoint(g2, childPos.x, childPos.y, r, dotColor, true);
+				if (dimmed) {
+					g2.setStroke(new BasicStroke(1f));
+					DisplayTools.drawPoint(g2, childPos.x, childPos.y, r, childBase, false);
+				} else
+					DisplayTools.drawPoint(g2, childPos.x, childPos.y, r, childBase, true);
 			}
 		}
 	}
@@ -469,7 +538,7 @@ public class DendrogramPainter<T> extends ChartPainter
 			return;
 
 		g2.setColor(cutLineColor);
-		g2.setStroke(new BasicStroke(1.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f,
+		g2.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f,
 				new float[] { 6.0f, 4.0f }, 0.0f));
 		DisplayTools.drawLine(g2, (float) getRectangle().getMinX(), cutLineY, (float) getRectangle().getMaxX(),
 				cutLineY);
@@ -554,8 +623,13 @@ public class DendrogramPainter<T> extends ChartPainter
 
 			double r = ancestorDotRadius();
 			Color base = fillColorFunction == null ? edgeColor.darker() : fillColorFunction.apply(node);
-			Color color = isFiltered(node) ? ColorTools.setAlpha(base, 0.2f) : base;
-			DisplayTools.drawPoint(g2, p.x, p.y, r, color, true);
+			if (isFiltered(node)) {
+				// an outline in the node's own color, not a dimmed fill -- consistent
+				// with how a filtered frontier node is drawn (see drawFrontierNodes)
+				g2.setStroke(new BasicStroke(1f));
+				DisplayTools.drawPoint(g2, p.x, p.y, r, base, false);
+			} else
+				DisplayTools.drawPoint(g2, p.x, p.y, r, base, true);
 		}
 	}
 
@@ -569,11 +643,11 @@ public class DendrogramPainter<T> extends ChartPainter
 	}
 
 	private double ancestorDotRadius() {
-		return Math.max(6, minRadius * 1.05);
+		return ancestorDotRadius;
 	}
 
 	private double childDotRadius() {
-		return Math.max(3, minRadius * 0.55);
+		return childDotRadius;
 	}
 
 	private void drawFrontierNodes(Graphics2D g2) {
@@ -583,22 +657,38 @@ public class DendrogramPainter<T> extends ChartPainter
 				continue;
 
 			double radius = frontierRadius(node);
+			boolean filtered = isFiltered(node);
 
-			if (nodeContentFunction != null) {
+			// a filtered node always falls back to the plain dimmed circle below --
+			// a custom node painter (e.g. a pose-thumbnail badge) has no generic way
+			// to be "dimmed", so without this, filtering a node with content would
+			// draw it completely unchanged
+			boolean contentDrawn = false;
+			if (!filtered && nodeContentFunction != null) {
 				ChartPainter content = nodeContentFunction.apply(node);
 				if (content != null) {
 					content.setRectangle(new Rectangle2D.Double(p.x - radius, p.y - radius, radius * 2, radius * 2));
 					content.draw(g2);
-					continue;
+					contentDrawn = true;
 				}
 			}
 
-			Color fill = fillColorFunction == null ? frontierColor : fillColorFunction.apply(node);
-			if (isFiltered(node))
-				fill = ColorTools.setAlpha(Color.GRAY, 0.4f);
+			if (!contentDrawn && filtered) {
+				// a small outline in the node's own color, not a filled circle at the
+				// full frontier radius -- a filtered-out node is absent, not just
+				// dimmed, so it shouldn't compete visually with the actual
+				// (unfiltered) frontier circles, and gray would lose which node it is
+				Color base = fillColorFunction == null ? frontierColor : fillColorFunction.apply(node);
+				g2.setStroke(new BasicStroke(1f));
+				DisplayTools.drawPoint(g2, p.x, p.y, filteredFrontierOutlineRadius, base, false);
+			} else if (!contentDrawn) {
+				Color fill = fillColorFunction == null ? frontierColor : fillColorFunction.apply(node);
+				DisplayTools.drawPoint(g2, p.x, p.y, radius, fill, true);
+			}
 
-			DisplayTools.drawPoint(g2, p.x, p.y, radius, fill, true);
-
+			// drawn regardless of which content path above was taken -- a custom
+			// node painter (e.g. a pose-thumbnail badge) must not hide selection
+			// or hover state behind its own fill
 			boolean selected = selectedFunction != null && Boolean.TRUE.equals(selectedFunction.apply(node));
 			boolean highlighted = highlightedFunction != null && Boolean.TRUE.equals(highlightedFunction.apply(node));
 
@@ -609,7 +699,7 @@ public class DendrogramPainter<T> extends ChartPainter
 			}
 			if (highlighted) {
 				g2.setStroke(new BasicStroke(highlightOutlineWidth));
-				g2.setColor(highlightColor);
+				g2.setColor(highlightColorFunction == null ? highlightColor : highlightColorFunction.apply(node));
 				g2.draw(new Ellipse2D.Double(p.x - radius, p.y - radius, radius * 2, radius * 2));
 			}
 		}
