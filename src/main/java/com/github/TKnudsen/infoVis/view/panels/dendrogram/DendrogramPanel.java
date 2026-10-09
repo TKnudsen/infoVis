@@ -13,8 +13,10 @@ import java.awt.event.MouseWheelListener;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
 import com.github.TKnudsen.infoVis.view.painters.dendrogram.DendrogramMetric;
@@ -91,6 +93,10 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 	private final SelectionModel<T> filterModel;
 
 	private Consumer<T> onNodeClicked;
+	/** Fired whenever a right-click toggles a node's filter status, with the toggled-to status -- lets a caller mirror the leaf-based {@link #filterModel} into a differently-shaped filter representation of its own. */
+	private BiConsumer<T, Boolean> onNodeFilterToggled;
+	/** Fired whenever dragging the cut line changes the aggregation level, with the new level -- lets a caller mirror this panel's own level into a differently-shaped aggregation-level state of its own (e.g. an application-wide value also driven by other views). Not fired for a programmatic {@link #setAggregationLevel(int)} call. */
+	private IntConsumer onAggregationLevelChanged;
 
 	/** How close (in pixels) the pointer must be to the cut line to grab/hover it. */
 	private float cutLineHoverTolerance = 8f;
@@ -232,7 +238,10 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 					lassoPoints.add(e.getPoint());
 					repaint();
 				} else if (draggingCutLine) {
+					int levelBefore = dendrogramPainter.getAggregationLevel();
 					dendrogramPainter.dragCutLineTo(e.getY());
+					if (onAggregationLevelChanged != null && dendrogramPainter.getAggregationLevel() != levelBefore)
+						onAggregationLevelChanged.accept(dendrogramPainter.getAggregationLevel());
 					repaint();
 				} else if (rectangleSelectionStart != null) {
 					rectangleSelectionEnd = e.getPoint();
@@ -308,10 +317,14 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 	/** Filters (or un-filters) every leaf under {@code node}: un-filters if all of them already are, filters them otherwise. */
 	private void toggleFilter(T node) {
 		List<T> leaves = leavesUnder(List.of(node));
-		if (isFullyInModel(node, filterModel))
+		boolean wasFiltered = isFullyInModel(node, filterModel);
+		if (wasFiltered)
 			filterModel.removeFromSelection(leaves);
 		else
 			filterModel.addToSelection(leaves);
+
+		if (onNodeFilterToggled != null)
+			onNodeFilterToggled.accept(node, !wasFiltered);
 	}
 
 	private List<T> leavesUnder(List<T> nodes) {
@@ -371,29 +384,29 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 	 * linked panel. The event's leaves are the model's raw contents; see the
 	 * class Javadoc for how a leaf set maps onto a currently-displayed node.
 	 */
-	public void addSelectionListener(SelectionListener<? super T> listener) {
+	public void addSelectionListener(SelectionListener<T> listener) {
 		selectionModel.addSelectionListener(listener);
 	}
 
-	public void removeSelectionListener(SelectionListener<? super T> listener) {
+	public void removeSelectionListener(SelectionListener<T> listener) {
 		selectionModel.removeSelectionListener(listener);
 	}
 
 	/** Convenience for {@code getHighlightModel().addSelectionListener(listener)} -- fires on hover; see {@link #getHighlightModel()}. */
-	public void addHighlightListener(SelectionListener<? super T> listener) {
+	public void addHighlightListener(SelectionListener<T> listener) {
 		highlightModel.addSelectionListener(listener);
 	}
 
-	public void removeHighlightListener(SelectionListener<? super T> listener) {
+	public void removeHighlightListener(SelectionListener<T> listener) {
 		highlightModel.removeSelectionListener(listener);
 	}
 
 	/** Convenience for {@code getFilterModel().addSelectionListener(listener)} -- fires on right-click filter toggling; see {@link #getFilterModel()}. */
-	public void addFilterListener(SelectionListener<? super T> listener) {
+	public void addFilterListener(SelectionListener<T> listener) {
 		filterModel.addSelectionListener(listener);
 	}
 
-	public void removeFilterListener(SelectionListener<? super T> listener) {
+	public void removeFilterListener(SelectionListener<T> listener) {
 		filterModel.removeSelectionListener(listener);
 	}
 
@@ -437,5 +450,15 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 	/** Fired on a single click, with the clicked node (the one nearest the pointer within its radius), if any. */
 	public void setOnNodeClicked(Consumer<T> onNodeClicked) {
 		this.onNodeClicked = onNodeClicked;
+	}
+
+	/** @see #onNodeFilterToggled */
+	public void setOnNodeFilterToggled(BiConsumer<T, Boolean> onNodeFilterToggled) {
+		this.onNodeFilterToggled = onNodeFilterToggled;
+	}
+
+	/** @see #onAggregationLevelChanged */
+	public void setOnAggregationLevelChanged(IntConsumer onAggregationLevelChanged) {
+		this.onAggregationLevelChanged = onAggregationLevelChanged;
 	}
 }
