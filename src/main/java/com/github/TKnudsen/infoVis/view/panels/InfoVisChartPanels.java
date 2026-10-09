@@ -4,17 +4,18 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.util.Objects;
 
-import com.github.TKnudsen.infoVis.view.panels.buttons.ChartButton;
 import com.github.TKnudsen.infoVis.view.painters.buttons.ButtonPainter;
 import com.github.TKnudsen.infoVis.view.painters.buttons.CloseButtonPainter;
 import com.github.TKnudsen.infoVis.view.painters.buttons.FilterPainter;
 import com.github.TKnudsen.infoVis.view.painters.buttons.IconBasedButtonPainter;
 import com.github.TKnudsen.infoVis.view.painters.buttons.MinusPainter;
 import com.github.TKnudsen.infoVis.view.painters.buttons.PlusPainter;
-
+import com.github.TKnudsen.infoVis.view.painters.buttons.TriangleArrowButtonPainter;
+import com.github.TKnudsen.infoVis.view.painters.buttons.TriangleArrowButtonPainter.Direction;
 import com.github.TKnudsen.infoVis.view.painters.string.StringPainter.HorizontalStringAlignment;
 import com.github.TKnudsen.infoVis.view.painters.string.StringPainter.VerticalStringAlignment;
 import com.github.TKnudsen.infoVis.view.painters.string.TitlePainter;
+import com.github.TKnudsen.infoVis.view.panels.buttons.ChartButton;
 
 /**
  * <p>
@@ -69,6 +70,24 @@ public class InfoVisChartPanels {
 
 	public static ChartButton addIconButton(InfoVisChartPanel panel, BufferedImage icon, int size, Runnable onClick) {
 		return addButton(panel, new IconBasedButtonPainter(Color.BLACK, Color.GRAY, icon), size, onClick);
+	}
+
+	public static ChartButton addLeftArrowButton(InfoVisChartPanel panel, Runnable onClick) {
+		return addLeftArrowButton(panel, DEFAULT_BUTTON_SIZE, onClick);
+	}
+
+	public static ChartButton addLeftArrowButton(InfoVisChartPanel panel, int size, Runnable onClick) {
+		return addButton(panel, new TriangleArrowButtonPainter(Color.BLACK, Color.GRAY, Color.WHITE, Direction.LEFT),
+				size, onClick);
+	}
+
+	public static ChartButton addRightArrowButton(InfoVisChartPanel panel, Runnable onClick) {
+		return addRightArrowButton(panel, DEFAULT_BUTTON_SIZE, onClick);
+	}
+
+	public static ChartButton addRightArrowButton(InfoVisChartPanel panel, int size, Runnable onClick) {
+		return addButton(panel, new TriangleArrowButtonPainter(Color.BLACK, Color.GRAY, Color.WHITE, Direction.RIGHT),
+				size, onClick);
 	}
 
 	private static ChartButton addButton(InfoVisChartPanel panel, ButtonPainter painter, int size, Runnable onClick) {
