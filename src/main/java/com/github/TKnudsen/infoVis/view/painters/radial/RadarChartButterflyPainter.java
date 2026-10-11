@@ -12,7 +12,12 @@ import java.util.List;
  * silhouette rather than a flat-faced polygon.
  * </p>
  *
- * @version 1.0
+ * <p>
+ * Curve endpoints and the shared control-point center retain the float
+ * precision supplied by RadarChartPainter.
+ * </p>
+ *
+ * @version 1.01
  * @since 2018
  */
 public class RadarChartButterflyPainter extends RadarChartPainter {
@@ -26,7 +31,7 @@ public class RadarChartButterflyPainter extends RadarChartPainter {
 	}
 
 	@Override
-	protected GeneralPath buildChartPath(int[][] vertices, int xMean, int yMean) {
+	protected GeneralPath buildChartPath(float[][] vertices, float xMean, float yMean) {
 		GeneralPath path = new GeneralPath();
 
 		path.moveTo(vertices[0][0], vertices[0][1]);

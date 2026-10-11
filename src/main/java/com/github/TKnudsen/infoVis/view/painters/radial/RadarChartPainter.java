@@ -21,12 +21,18 @@ import com.github.TKnudsen.infoVis.view.tools.DisplayTools;
  * <p>
  * Vertex placement and axis drawing are shared with {@link
  * RadarChartButterflyPainter}, which overrides only {@link
- * #buildChartPath(int[][], int, int)} to bow each edge in toward the center
+ * #buildChartPath(float[][], float, float)} to bow each edge in toward the center
  * instead of connecting vertices directly -- the two share everything except
  * that one step.
  * </p>
  *
- * @version 1.0
+ * <p>
+ * Axis endpoints, polygon vertices, and their shared center retain float
+ * precision through rendering. This avoids the alignment offsets caused by
+ * independently truncating axis and polygon coordinates to integer pixels.
+ * </p>
+ *
+ * @version 1.01
  * @since 2018
  */
 public class RadarChartPainter extends ChartPainter {
@@ -108,34 +114,34 @@ public class RadarChartPainter extends ChartPainter {
 	 * The axis endpoints, one per data dimension, evenly spaced around the
 	 * circle starting straight up and going clockwise.
 	 */
-	protected int[][] calculateAxesEndpoints() {
+	protected float[][] calculateAxesEndpoints() {
 		double maxRadius = Math.min(getChartRectangle().getWidth(), getChartRectangle().getHeight()) / 2;
-		int xMean = (int) getChartRectangle().getCenterX();
-		int yMean = (int) getChartRectangle().getCenterY();
+		float xMean = (float) getChartRectangle().getCenterX();
+		float yMean = (float) getChartRectangle().getCenterY();
 
-		int[][] axesEndpoints = new int[data.length][2];
+		float[][] axesEndpoints = new float[data.length][2];
 		for (int i = 0; i < data.length; i++) {
 			double angle = ((double) i / data.length) * 2 * Math.PI;
-			axesEndpoints[i][0] = (int) (xMean + Math.sin(angle) * maxRadius);
-			axesEndpoints[i][1] = (int) (yMean - Math.cos(angle) * maxRadius);
+			axesEndpoints[i][0] = (float) (xMean + Math.sin(angle) * maxRadius);
+			axesEndpoints[i][1] = (float) (yMean - Math.cos(angle) * maxRadius);
 		}
 		return axesEndpoints;
 	}
 
 	protected void drawAxes(Graphics2D g2) {
-		int xMean = (int) getChartRectangle().getCenterX();
-		int yMean = (int) getChartRectangle().getCenterY();
-		int[][] axesEndpoints = calculateAxesEndpoints();
+		float xMean = (float) getChartRectangle().getCenterX();
+		float yMean = (float) getChartRectangle().getCenterY();
+		float[][] axesEndpoints = calculateAxesEndpoints();
 
 		for (int i = 0; i < data.length; i++) {
 			if (axesColors != null && i < axesColors.size()) {
 				g2.setColor(axesColors.get(i));
 				g2.setStroke(DisplayTools.thickStroke);
-				g2.drawLine(xMean, yMean, axesEndpoints[i][0], axesEndpoints[i][1]);
+				DisplayTools.drawLine(g2, xMean, yMean, axesEndpoints[i][0], axesEndpoints[i][1]);
 			}
 			g2.setColor(axisColor);
 			g2.setStroke(DisplayTools.standardStroke);
-			g2.drawLine(xMean, yMean, axesEndpoints[i][0], axesEndpoints[i][1]);
+			DisplayTools.drawLine(g2, xMean, yMean, axesEndpoints[i][0], axesEndpoints[i][1]);
 		}
 	}
 
@@ -143,7 +149,7 @@ public class RadarChartPainter extends ChartPainter {
 	 * This chart's own {@link #getData() data}, laid out as polygon vertices.
 	 * Delegates to {@link #calculateVertexCoordinates(double[])}.
 	 */
-	protected int[][] calculateVertexCoordinates() {
+	protected float[][] calculateVertexCoordinates() {
 		return calculateVertexCoordinates(data);
 	}
 
@@ -158,21 +164,21 @@ public class RadarChartPainter extends ChartPainter {
 	 * @param seriesData one value per dimension, same length as {@link
 	 *                    #getData()}
 	 */
-	protected int[][] calculateVertexCoordinates(double[] seriesData) {
+	protected float[][] calculateVertexCoordinates(double[] seriesData) {
 		double maxRadius = Math.min(getChartRectangle().getWidth(), getChartRectangle().getHeight()) / 2;
-		int xMean = (int) getChartRectangle().getCenterX();
-		int yMean = (int) getChartRectangle().getCenterY();
+		float xMean = (float) getChartRectangle().getCenterX();
+		float yMean = (float) getChartRectangle().getCenterY();
 
 		double valueRange = yAxisMaxValue - yAxisMinValue;
 
-		int[][] vertices = new int[seriesData.length][2];
+		float[][] vertices = new float[seriesData.length][2];
 		for (int i = 0; i < seriesData.length; i++) {
 			double angle = ((double) i / seriesData.length) * 2 * Math.PI;
 			double normalizedValue = valueRange == 0 ? 0.5 : (seriesData[i] - yAxisMinValue) / valueRange;
 			double radius = normalizedValue * maxRadius;
 
-			vertices[i][0] = (int) (xMean + Math.sin(angle) * radius);
-			vertices[i][1] = (int) (yMean - Math.cos(angle) * radius);
+			vertices[i][0] = (float) (xMean + Math.sin(angle) * radius);
+			vertices[i][1] = (float) (yMean - Math.cos(angle) * radius);
 		}
 		return vertices;
 	}
@@ -182,7 +188,7 @@ public class RadarChartPainter extends ChartPainter {
 	 * {@link RadarChartButterflyPainter} overrides this to bow each edge toward
 	 * the center instead of connecting vertices with a straight line.
 	 */
-	protected GeneralPath buildChartPath(int[][] vertices, int xMean, int yMean) {
+	protected GeneralPath buildChartPath(float[][] vertices, float xMean, float yMean) {
 		GeneralPath path = new GeneralPath();
 
 		path.moveTo(vertices[0][0], vertices[0][1]);
@@ -204,7 +210,7 @@ public class RadarChartPainter extends ChartPainter {
 					? Math.min(getChartRectangle().getWidth(), getChartRectangle().getHeight()) * 0.0033
 					: pointRadius;
 
-			int[][] vertices = calculateVertexCoordinates();
+			float[][] vertices = calculateVertexCoordinates();
 			g2.setColor(getColor());
 			for (int i = 0; i < vertices.length; i++)
 				DisplayTools.drawPoint(g2, vertices[i][0], vertices[i][1], markRadius, getColor(), true);
@@ -222,7 +228,7 @@ public class RadarChartPainter extends ChartPainter {
 	/**
 	 * Draws one series -- this chart's own {@link #getData() data}, or an
 	 * externally supplied series of the same dimensionality -- as a closed
-	 * polygon via {@link #buildChartPath(int[][], int, int)}, without
+	 * polygon via {@link #buildChartPath(float[][], float, float)}, without
 	 * coordinate marks or the label (those belong to this chart's own primary
 	 * series and are drawn once by {@link #drawRadar(Graphics2D)}).
 	 * <p>
@@ -238,10 +244,10 @@ public class RadarChartPainter extends ChartPainter {
 	 */
 	protected void drawSeries(Graphics2D g2, double[] seriesData, Color seriesColor, Stroke seriesStroke,
 			boolean fillSeries) {
-		int xMean = (int) getChartRectangle().getCenterX();
-		int yMean = (int) getChartRectangle().getCenterY();
+		float xMean = (float) getChartRectangle().getCenterX();
+		float yMean = (float) getChartRectangle().getCenterY();
 
-		int[][] vertices = calculateVertexCoordinates(seriesData);
+		float[][] vertices = calculateVertexCoordinates(seriesData);
 		GeneralPath path = buildChartPath(vertices, xMean, yMean);
 
 		g2.setStroke(seriesStroke);

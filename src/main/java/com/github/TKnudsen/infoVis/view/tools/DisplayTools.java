@@ -9,14 +9,14 @@ import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.GeneralPath;
+import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Objects;
 
 /**
- * @version 2.04
+ * @version 2.07
  * @since 2016
  */
 public class DisplayTools {
@@ -83,6 +83,31 @@ public class DisplayTools {
 	}
 
 	/**
+	 * Draws a circle centered at the supplied float coordinates, using the current
+	 * paint and stroke. Unlike the double overload, size is a diameter, matching
+	 * the integer overload. Fractional and odd diameters retain their exact center.
+	 *
+	 * @param g2       the Graphics2D context; null produces no drawing
+	 * @param centerX  center x-coordinate
+	 * @param centerY  center y-coordinate
+	 * @param diameter circle diameter, not radius; values <= 0 default to 1
+	 * @param fill     true to fill the circle, false to draw its outline
+	 */
+	public static void drawPoint(Graphics2D g2, float centerX, float centerY, float diameter, boolean fill) {
+		if (g2 == null)
+			return;
+		if (diameter <= 0)
+			diameter = 1f;
+
+		float radius = diameter * 0.5f;
+		Ellipse2D.Float ellipse = new Ellipse2D.Float(centerX - radius, centerY - radius, diameter, diameter);
+		if (fill)
+			g2.fill(ellipse);
+		else
+			g2.draw(ellipse);
+	}
+
+	/**
 	 * Convenience wrapper that temporarily applies the given paint. Use this for
 	 * occasional colored points; for high-volume drawing, manage paint externally
 	 * and call the version without paint.
@@ -100,17 +125,15 @@ public class DisplayTools {
 	public static void drawPoint(Graphics2D g2, int x, int y, int r, Paint paint, boolean fill) {
 		if (g2 == null)
 			return;
-		if (r <= 0)
-			r = 1;
 
-		final Paint old = g2.getPaint();
-		if (paint != null && paint != old)
-			g2.setPaint(paint);
-
-		drawPoint(g2, x, y, r, fill);
-
-		if (paint != null && paint != old)
-			g2.setPaint(old);
+		final Paint oldPaint = g2.getPaint();
+		try {
+			if (paint != null)
+				g2.setPaint(paint);
+			drawPoint(g2, x, y, r, fill);
+		} finally {
+			g2.setPaint(oldPaint);
+		}
 	}
 
 	/**
@@ -163,27 +186,24 @@ public class DisplayTools {
 			boolean fill) {
 		if (g2 == null)
 			return;
-		if (radius <= 0)
-			radius = 1.0;
 
 		final Paint oldPaint = g2.getPaint();
-		if (paint != null && paint != oldPaint)
-			g2.setPaint(paint);
-
-		drawPoint(g2, centerX, centerY, radius, fill);
-
-		if (paint != null && paint != oldPaint)
+		try {
+			if (paint != null)
+				g2.setPaint(paint);
+			drawPoint(g2, centerX, centerY, radius, fill);
+		} finally {
 			g2.setPaint(oldPaint);
+		}
 	}
 
 	/**
-	 * Fastest version for drawing rectangle outlines.
+	 * Draws a rectangle outline while preserving fractional coordinates and sizes.
 	 * 
 	 * <p>
-	 * Uses the primitive {@link Graphics2D#drawRect(int, int, int, int)} call
-	 * instead of {@code g2.draw(Rectangle2D)}, which avoids creating a
-	 * {@link java.awt.geom.PathIterator} and allows the rendering pipeline to use
-	 * hardware-accelerated rectangle drawing directly.
+	 * Uses the supplied geometry directly for greater precision. For scalability
+	 * with integer coordinates, use
+	 * {@link #drawRectangle(Graphics2D, int, int, int, int)}.
 	 * </p>
 	 * 
 	 * <p>
@@ -199,8 +219,23 @@ public class DisplayTools {
 		if (g2 == null || rect == null)
 			return;
 
-		g2.drawRect((int) Math.round(rect.getX()), (int) Math.round(rect.getY()), (int) Math.round(rect.getWidth()),
-				(int) Math.round(rect.getHeight()));
+		g2.draw(rect);
+	}
+
+	/**
+	 * Draws a rectangle outline with integer geometry using the Java2D primitive,
+	 * avoiding shape allocation for scalable rendering. Uses the current paint and
+	 * stroke.
+	 *
+	 * @param g2     the Graphics2D context (non-null)
+	 * @param x      left x-coordinate
+	 * @param y      top y-coordinate
+	 * @param width  rectangle width
+	 * @param height rectangle height
+	 */
+	public static void drawRectangle(Graphics2D g2, int x, int y, int width, int height) {
+		if (g2 != null)
+			g2.drawRect(x, y, width, height);
 	}
 
 	/**
@@ -208,8 +243,7 @@ public class DisplayTools {
 	 * 
 	 * <p>
 	 * Temporarily applies the specified paint, draws the rectangle outline, and
-	 * restores the previous paint afterward. Paint changes are skipped if the
-	 * requested paint is the same as the current one, minimizing pipeline stalls.
+	 * restores the previous paint even if rendering fails.
 	 * </p>
 	 * 
 	 * @deprecated try to use the variant that does not handle color here. That can
@@ -223,23 +257,23 @@ public class DisplayTools {
 		if (g2 == null || rect == null)
 			return;
 
-		final Paint old = g2.getPaint();
-		if (paint != null && paint != old)
-			g2.setPaint(paint);
-
-		drawRectangle(g2, rect);
-
-		if (paint != null && paint != old)
-			g2.setPaint(old);
+		final Paint oldPaint = g2.getPaint();
+		try {
+			if (paint != null)
+				g2.setPaint(paint);
+			drawRectangle(g2, rect);
+		} finally {
+			g2.setPaint(oldPaint);
+		}
 	}
 
 	/**
-	 * Fastest version for filling rectangles.
+	 * Fills a rectangle while preserving fractional coordinates and sizes.
 	 * 
 	 * <p>
-	 * Uses the primitive {@link Graphics2D#fillRect(int, int, int, int)} call
-	 * instead of {@code g2.fill(Rectangle2D)} to avoid shape creation and to
-	 * leverage GPU-accelerated fill operations.
+	 * Uses the supplied geometry directly for greater precision. For scalability
+	 * with integer coordinates, use
+	 * {@link #fillRectangle(Graphics2D, int, int, int, int)}.
 	 * </p>
 	 * 
 	 * <p>
@@ -255,8 +289,22 @@ public class DisplayTools {
 		if (g2 == null || rect == null)
 			return;
 
-		g2.fillRect((int) Math.round(rect.getX()), (int) Math.round(rect.getY()), (int) Math.round(rect.getWidth()),
-				(int) Math.round(rect.getHeight()));
+		g2.fill(rect);
+	}
+
+	/**
+	 * Fills a rectangle with integer geometry using the Java2D primitive, avoiding
+	 * shape allocation for scalable rendering. Uses the current paint.
+	 *
+	 * @param g2     the Graphics2D context (non-null)
+	 * @param x      left x-coordinate
+	 * @param y      top y-coordinate
+	 * @param width  rectangle width
+	 * @param height rectangle height
+	 */
+	public static void fillRectangle(Graphics2D g2, int x, int y, int width, int height) {
+		if (g2 != null)
+			g2.fillRect(x, y, width, height);
 	}
 
 	/**
@@ -264,8 +312,7 @@ public class DisplayTools {
 	 * 
 	 * <p>
 	 * Temporarily sets the provided paint, fills the rectangle, and restores the
-	 * original paint afterward. Paint updates are conditional to avoid redundant
-	 * state changes, which improves performance in tight render loops.
+	 * original paint even if rendering fails.
 	 * </p>
 	 * 
 	 * @deprecated try to use the variant that does not handle color here. That can
@@ -279,14 +326,14 @@ public class DisplayTools {
 		if (g2 == null || rect == null)
 			return;
 
-		final Paint old = g2.getPaint();
-		if (paint != null && paint != old)
-			g2.setPaint(paint);
-
-		fillRectangle(g2, rect);
-
-		if (paint != null && paint != old)
-			g2.setPaint(old);
+		final Paint oldPaint = g2.getPaint();
+		try {
+			if (paint != null)
+				g2.setPaint(paint);
+			fillRectangle(g2, rect);
+		} finally {
+			g2.setPaint(oldPaint);
+		}
 	}
 
 	/**
@@ -325,8 +372,7 @@ public class DisplayTools {
 	 * </p>
 	 *
 	 * <p>
-	 * State changes are conditional - if the stroke or paint are already set, they
-	 * will not be re-applied to avoid costly pipeline flushes.
+	 * The previous paint and stroke are restored even if rendering fails.
 	 * </p>
 	 *
 	 * @param g2          the Graphics2D context (non-null)
@@ -339,35 +385,20 @@ public class DisplayTools {
 		if (g2 == null || shape == null)
 			return;
 
-		final Stroke oldStroke = g2.getStroke();
 		final Paint oldPaint = g2.getPaint();
-
-		boolean strokeChanged = false;
-		boolean paintChanged = false;
-
-		// Apply stroke if width differs
-		Stroke newStroke = BasicStrokeTools.get(strokeWidth);
-		if (!oldStroke.equals(newStroke)) {
-			g2.setStroke(newStroke);
-			strokeChanged = true;
-		}
-
-		// Apply paint only if different
-		if (color != null && color != oldPaint) {
-			g2.setPaint(color);
-			paintChanged = true;
-		}
-
-		if (fill)
-			g2.fill(shape);
-		else
-			g2.draw(shape);
-
-		// Restore paint and stroke if modified
-		if (paintChanged)
+		final Stroke oldStroke = g2.getStroke();
+		try {
+			g2.setStroke(BasicStrokeTools.get(strokeWidth));
+			if (color != null)
+				g2.setPaint(color);
+			if (fill)
+				g2.fill(shape);
+			else
+				g2.draw(shape);
+		} finally {
 			g2.setPaint(oldPaint);
-		if (strokeChanged)
 			g2.setStroke(oldStroke);
+		}
 	}
 
 	/**
@@ -399,12 +430,11 @@ public class DisplayTools {
 	}
 
 	/**
-	 * Fastest variant for drawing a line between two float coordinates.
+	 * Draws a line while preserving fractional endpoint coordinates.
 	 *
 	 * <p>
-	 * Uses the primitive {@link Graphics2D#drawLine(int, int, int, int)} instead of
-	 * allocating a {@link java.awt.geom.Line2D} object. This avoids garbage
-	 * creation and gives direct access to the hardware-accelerated pipeline.
+	 * Uses floating-point geometry for greater precision. For scalability with
+	 * integer coordinates, use {@link #drawLine(Graphics2D, int, int, int, int)}.
 	 * </p>
 	 *
 	 * <p>
@@ -423,11 +453,22 @@ public class DisplayTools {
 		if (g2 == null)
 			return;
 
-		// Objects.requireNonNull(g2);
-		// g2.draw(new Line2D.Float(x1, y1, x2, y2));
+		g2.draw(new Line2D.Float(x1, y1, x2, y2));
+	}
 
-		// Convert to ints for native rasterization - rounding avoids truncation bias
-		g2.drawLine(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2));
+	/**
+	 * Draws a line with integer endpoints using the Java2D primitive, avoiding
+	 * shape allocation for scalable rendering. Uses the current paint and stroke.
+	 *
+	 * @param g2 the Graphics2D context (non-null)
+	 * @param x1 start x-coordinate
+	 * @param y1 start y-coordinate
+	 * @param x2 end x-coordinate
+	 * @param y2 end y-coordinate
+	 */
+	public static void drawLine(Graphics2D g2, int x1, int y1, int x2, int y2) {
+		if (g2 != null)
+			g2.drawLine(x1, y1, x2, y2);
 	}
 
 	/**
@@ -436,8 +477,7 @@ public class DisplayTools {
 	 *
 	 * <p>
 	 * Temporarily applies the given paint, draws the line, and restores the
-	 * previous paint afterward. Paint changes are conditional to prevent
-	 * unnecessary rendering pipeline flushes.
+	 * previous paint even if rendering fails.
 	 * </p>
 	 *
 	 * @param g2    the Graphics2D context (non-null)
@@ -451,14 +491,14 @@ public class DisplayTools {
 		if (g2 == null)
 			return;
 
-		final Paint old = g2.getPaint();
-		if (paint != null && paint != old)
-			g2.setPaint(paint);
-
-		drawLine(g2, x1, y1, x2, y2);
-
-		if (paint != null && paint != old)
-			g2.setPaint(old);
+		final Paint oldPaint = g2.getPaint();
+		try {
+			if (paint != null)
+				g2.setPaint(paint);
+			drawLine(g2, x1, y1, x2, y2);
+		} finally {
+			g2.setPaint(oldPaint);
+		}
 	}
 
 	/**
@@ -467,14 +507,12 @@ public class DisplayTools {
 	 * <p>
 	 * Temporarily applies the specified {@link Stroke} and {@link Paint} to the
 	 * {@link Graphics2D} context, draws the line, and restores the previous state.
-	 * Conditional updates are used to prevent unnecessary rendering pipeline
-	 * flushes.
+	 * The previous state is restored even if rendering fails.
 	 * </p>
 	 *
 	 * <p>
-	 * Internally delegates to the fast primitive-based version
-	 * {@link #drawLine(Graphics2D, float, float, float, float)} for maximum
-	 * performance.
+	 * Internally delegates to the fractional-coordinate version
+	 * {@link #drawLine(Graphics2D, float, float, float, float)}.
 	 * </p>
 	 *
 	 * @param g2     the Graphics2D context (non-null)
@@ -489,31 +527,18 @@ public class DisplayTools {
 		if (g2 == null)
 			return;
 
-		final Stroke oldStroke = g2.getStroke();
 		final Paint oldPaint = g2.getPaint();
-
-		boolean strokeChanged = false;
-		boolean paintChanged = false;
-
-		// Apply stroke if different
-		if (stroke != null && !stroke.equals(oldStroke)) {
-			g2.setStroke(stroke);
-			strokeChanged = true;
-		}
-
-		// Apply paint if different
-		if (paint != null && paint != oldPaint) {
-			g2.setPaint(paint);
-			paintChanged = true;
-		}
-
-		drawLine(g2, x1, y1, x2, y2);
-
-		// Restore only if changed
-		if (paintChanged)
+		final Stroke oldStroke = g2.getStroke();
+		try {
+			if (stroke != null)
+				g2.setStroke(stroke);
+			if (paint != null)
+				g2.setPaint(paint);
+			drawLine(g2, x1, y1, x2, y2);
+		} finally {
 			g2.setPaint(oldPaint);
-		if (strokeChanged)
 			g2.setStroke(oldStroke);
+		}
 	}
 
 	// Convenience wrapper for ad-hoc cases (rare)
@@ -538,7 +563,8 @@ public class DisplayTools {
 			Paint paint) {
 		if (g2 == null)
 			return;
-		drawLine(g2, x1.floatValue(), y1.floatValue(), x2.floatValue(), y2.floatValue(), strokeWidth, paint);
+		drawLine(g2, x1.floatValue(), y1.floatValue(), x2.floatValue(), y2.floatValue(),
+				BasicStrokeTools.get(strokeWidth), paint);
 	}
 
 	/**
@@ -584,13 +610,13 @@ public class DisplayTools {
 //	}
 
 	/**
-	 * Fastest version for drawing or filling a polygonal path.
+	 * Draws or fills a polygonal path while preserving double-precision
+	 * coordinates.
 	 *
 	 * <p>
-	 * Avoids allocating {@link GeneralPath} objects by using direct primitive
-	 * arrays. This is typically an order of magnitude faster for simple
-	 * polyline/polygon drawing and is hardware-accelerated in most Java2D
-	 * pipelines.
+	 * Uses double-precision geometry without rounding for greater precision. For
+	 * scalability with integer coordinates, use
+	 * {@link #drawPath(Graphics2D, int[], int[], boolean, boolean)}.
 	 * </p>
 	 *
 	 * @param g2      the Graphics2D context (non-null)
@@ -607,25 +633,42 @@ public class DisplayTools {
 		if (n < 2)
 			return;
 
-		// Convert to int arrays once - rounded for better pixel alignment
-		final int[] xi = new int[n];
-		final int[] yi = new int[n];
-		for (int i = 0; i < n; i++) {
-			xi[i] = (int) Math.round(xPoints[i]);
-			yi[i] = (int) Math.round(yPoints[i]);
-		}
+		Path2D.Double path = new Path2D.Double(Path2D.WIND_EVEN_ODD, n);
+		path.moveTo(xPoints[0], yPoints[0]);
+		for (int i = 1; i < n; i++)
+			path.lineTo(xPoints[i], yPoints[i]);
+		if (closed)
+			path.closePath();
+		if (fill)
+			g2.fill(path);
+		else
+			g2.draw(path);
+	}
 
-		if (fill) {
-			if (closed)
-				g2.fillPolygon(xi, yi, n);
-			else
-				g2.fillPolygon(xi, yi, n); // no polyline fill variant; fine for closed=false
-		} else {
-			if (closed)
-				g2.drawPolygon(xi, yi, n);
-			else
-				g2.drawPolyline(xi, yi, n);
-		}
+	/**
+	 * Draws or fills an integer-coordinate polygonal path using Java2D primitives.
+	 * Uses the supplied arrays directly without allocating a path or converting
+	 * coordinates, for scalable rendering. Uses the current paint and stroke.
+	 * Filled paths are implicitly closed, even when closed is false.
+	 *
+	 * @param g2      the Graphics2D context (non-null)
+	 * @param xPoints array of x coordinates (non-null, same length as yPoints)
+	 * @param yPoints array of y coordinates (non-null, same length as xPoints)
+	 * @param closed  if true, closes the outline
+	 * @param fill    if true, fills instead of drawing the outline
+	 */
+	public static void drawPath(Graphics2D g2, int[] xPoints, int[] yPoints, boolean closed, boolean fill) {
+		if (g2 == null || xPoints == null || yPoints == null)
+			return;
+		int n = Math.min(xPoints.length, yPoints.length);
+		if (n < 2)
+			return;
+		if (fill)
+			g2.fillPolygon(xPoints, yPoints, n);
+		else if (closed)
+			g2.drawPolygon(xPoints, yPoints, n);
+		else
+			g2.drawPolyline(xPoints, yPoints, n);
 	}
 
 //	/**
@@ -673,70 +716,49 @@ public class DisplayTools {
 	 * background and stroke.
 	 *
 	 * <p>
-	 * Reuses a thread-local {@link RoundRectangle2D.Float} to avoid heap allocation
-	 * and conditionally applies paint/stroke only when needed. Designed for
+	 * Reuses a thread-local {@link RoundRectangle2D.Double} to avoid heap allocation
+	 * and restores paint and stroke even if rendering fails. Designed for
 	 * high-frequency rendering loops.
 	 * </p>
 	 *
 	 * @param g2             Graphics2D context (non-null)
 	 * @param rect           rectangle bounds (non-null)
-	 * @param xArc           horizontal arc radius
-	 * @param yArc           vertical arc radius
+	 * @param xArc           horizontal arc width
+	 * @param yArc           vertical arc height
 	 * @param background     fill paint (may be {@code null})
 	 * @param surroundStroke outline stroke (may be {@code null})
-	 * @param surroundColor  outline paint (may be {@code null})
+	 * @param surroundColor  outline paint; {@code null} retains the current paint, including
+	 *                       the background paint if a fill was requested
 	 */
 	public static void drawCube(Graphics2D g2, Rectangle2D rect, double xArc, double yArc, Paint background,
 			Stroke surroundStroke, Paint surroundColor) {
 		if (g2 == null || rect == null)
 			return;
 
-		// Reuse thread-local round rectangle for zero allocation
-		RoundRectangle2D.Float rr = THREAD_LOCAL_ROUND_RECT.get();
-		rr.setRoundRect((float) rect.getX(), (float) rect.getY(), (float) rect.getWidth(), (float) rect.getHeight(),
-				(float) xArc, (float) yArc);
+		RoundRectangle2D.Double rr = THREAD_LOCAL_ROUND_RECT.get();
+		rr.setRoundRect(rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight(), xArc, yArc);
 
 		final Paint oldPaint = g2.getPaint();
 		final Stroke oldStroke = g2.getStroke();
-
-		boolean paintChanged = false;
-		boolean strokeChanged = false;
-
-		// Fill background if requested
-		if (background != null) {
-			if (background != oldPaint) {
+		try {
+			if (background != null) {
 				g2.setPaint(background);
-				paintChanged = true;
+				g2.fill(rr);
 			}
-			g2.fill(rr);
-		}
-
-		// The border is always drawn -- surroundStroke/surroundColor being null
-		// means "use whatever stroke/paint g2 already has", not "skip the border"
-		// (matches the pre-refactor behavior kept above in the commented-out
-		// old version).
-		if (surroundStroke != null && !oldStroke.equals(surroundStroke)) {
-			g2.setStroke(surroundStroke);
-			strokeChanged = true;
-		}
-
-		if (surroundColor != null && surroundColor != oldPaint) {
-			g2.setPaint(surroundColor);
-			paintChanged = true;
-		}
-
-		g2.draw(rr);
-
-		// Restore only if changed
-		if (paintChanged)
+			if (surroundColor != null)
+				g2.setPaint(surroundColor);
+			if (surroundStroke != null)
+				g2.setStroke(surroundStroke);
+			g2.draw(rr);
+		} finally {
 			g2.setPaint(oldPaint);
-		if (strokeChanged)
 			g2.setStroke(oldStroke);
+		}
 	}
 
 	// Thread-local reusable shape to avoid per-call allocation
-	private static final ThreadLocal<RoundRectangle2D.Float> THREAD_LOCAL_ROUND_RECT = ThreadLocal
-			.withInitial(RoundRectangle2D.Float::new);
+	private static final ThreadLocal<RoundRectangle2D.Double> THREAD_LOCAL_ROUND_RECT = ThreadLocal
+			.withInitial(RoundRectangle2D.Double::new);
 
 //	/**
 //	 * 
@@ -779,8 +801,8 @@ public class DisplayTools {
 	 * @param y         y-coordinate of the top-left corner
 	 * @param width     rectangle width
 	 * @param height    rectangle height
-	 * @param arcWidth  horizontal corner radius
-	 * @param arcHeight vertical corner radius
+	 * @param arcWidth  horizontal corner arc width
+	 * @param arcHeight vertical corner arc height
 	 * @param paint     paint to use for fill and stroke (may be {@code null})
 	 * @param fill      whether to fill the shape before drawing its outline
 	 * @param stroke    stroke for the outline (may be {@code null})
@@ -792,29 +814,18 @@ public class DisplayTools {
 
 		final Paint oldPaint = g2.getPaint();
 		final Stroke oldStroke = g2.getStroke();
-
-		boolean paintChanged = false;
-		boolean strokeChanged = false;
-
-		if (paint != null && paint != oldPaint) {
-			g2.setPaint(paint);
-			paintChanged = true;
-		}
-
-		if (stroke != null && !oldStroke.equals(stroke)) {
-			g2.setStroke(stroke);
-			strokeChanged = true;
-		}
-
-		if (fill)
-			g2.fillRoundRect(x, y, width, height, arcWidth, arcHeight);
-
-		g2.drawRoundRect(x, y, width, height, arcWidth, arcHeight);
-
-		if (paintChanged)
+		try {
+			if (paint != null)
+				g2.setPaint(paint);
+			if (stroke != null)
+				g2.setStroke(stroke);
+			if (fill)
+				g2.fillRoundRect(x, y, width, height, arcWidth, arcHeight);
+			g2.drawRoundRect(x, y, width, height, arcWidth, arcHeight);
+		} finally {
 			g2.setPaint(oldPaint);
-		if (strokeChanged)
 			g2.setStroke(oldStroke);
+		}
 	}
 
 //	/**
@@ -852,7 +863,7 @@ public class DisplayTools {
 	 * </p>
 	 *
 	 * <p>
-	 * Avoids per-call allocations and redundant paint/stroke changes. Uses integer
+	 * Restores paint and stroke even if rendering fails. Uses integer
 	 * rasterization for speed and predictable pixel alignment.
 	 * </p>
 	 *
@@ -865,49 +876,23 @@ public class DisplayTools {
 		if (g2 == null)
 			return;
 
-		// Cache old state
+		final int diameter = radius * 2;
+		final int left = centerX - radius;
+		final int top = centerY - radius;
+		final int lineHalf = radius / 3;
 		final Paint oldPaint = g2.getPaint();
 		final Stroke oldStroke = g2.getStroke();
-
-		// Local references (avoid repeated lookup)
-		final int diameter = radius * 2;
-		final int topLeftX = centerX - radius;
-		final int topLeftY = centerY - radius;
-
-		boolean paintChanged = false;
-		boolean strokeChanged = false;
-
-		// --- Fill background (white) ---
-		if (oldPaint != Color.WHITE) {
+		try {
 			g2.setPaint(Color.WHITE);
-			paintChanged = true;
-		}
-		g2.fillOval(topLeftX, topLeftY, diameter, diameter);
-
-		// --- Draw light-gray outline ---
-		if (oldPaint != Color.LIGHT_GRAY) {
+			g2.fillOval(left, top, diameter, diameter);
 			g2.setPaint(Color.LIGHT_GRAY);
-			paintChanged = true;
-		}
-
-		// Use a thin stroke for outline
-		Stroke outlineStroke = BasicStrokeTools.get(1f);
-		if (!oldStroke.equals(outlineStroke)) {
-			g2.setStroke(outlineStroke);
-			strokeChanged = true;
-		}
-
-		g2.drawOval(topLeftX, topLeftY, diameter, diameter);
-
-		// --- Draw inner horizontal line accent ---
-		int lineHalf = radius / 3;
-		g2.drawLine(centerX - lineHalf, centerY, centerX + lineHalf, centerY);
-
-		// --- Restore only if changed ---
-		if (paintChanged)
+			g2.setStroke(BasicStrokeTools.get(1f));
+			g2.drawOval(left, top, diameter, diameter);
+			g2.drawLine(centerX - lineHalf, centerY, centerX + lineHalf, centerY);
+		} finally {
 			g2.setPaint(oldPaint);
-		if (strokeChanged)
 			g2.setStroke(oldStroke);
+		}
 	}
 
 //	/**
@@ -932,8 +917,8 @@ public class DisplayTools {
 	 * Fastest version for drawing a rotated string.
 	 *
 	 * <p>
-	 * Avoids allocation of {@link AffineTransform} objects and minimizes graphics
-	 * pipeline state changes. Designed for high-frequency text rendering (axis
+	 * Saves the current transform and restores it even if rendering fails.
+	 * Designed for high-frequency text rendering (axis
 	 * labels, tick marks, etc.).
 	 * </p>
 	 *
@@ -953,15 +938,13 @@ public class DisplayTools {
 			return;
 		}
 
-		// Save current transform
 		final AffineTransform oldTransform = g2.getTransform();
-
-		// Apply rotation around anchor directly (no allocation)
-		g2.rotate(angle, x, y);
-		g2.drawString(text, x, y);
-
-		// Restore original transform
-		g2.setTransform(oldTransform);
+		try {
+			g2.rotate(angle, x, y);
+			g2.drawString(text, x, y);
+		} finally {
+			g2.setTransform(oldTransform);
+		}
 	}
 
 //	/**
@@ -1032,7 +1015,8 @@ public class DisplayTools {
 	 * <p>
 	 * The shape is built pointing in the negative-x direction (left) and then
 	 * rotated in place around its tip by {@code angleDegrees} (clockwise, screen
-	 * coordinates). Fills using the current paint of {@code g2}.
+	 * coordinates). Fills using the current paint of {@code g2}. For a custom
+	 * stroke, the arrowhead inset uses a nominal width of one pixel.
 	 * </p>
 	 *
 	 * @param g2           the Graphics2D context (non-null)
@@ -1050,8 +1034,9 @@ public class DisplayTools {
 
 		final float waistFactor = 0.5f;
 
-		BasicStroke stroke = (BasicStroke) g2.getStroke();
-		float tipInset = x - stroke.getLineWidth() * 0.5f / arrowRatio;
+		Stroke stroke = g2.getStroke();
+		float lineWidth = stroke instanceof BasicStroke ? ((BasicStroke) stroke).getLineWidth() : 1f;
+		float tipInset = x - lineWidth * 0.5f / arrowRatio;
 
 		float waistX = x - arrowLength * 0.5f;
 		float waistOffsetY = arrowRatio * arrowLength * 0.5f * waistFactor;
@@ -1111,6 +1096,8 @@ public class DisplayTools {
 	 * Draws a quadratic-curve arrow from {@code (x1, y1)} to {@code (x2, y2)},
 	 * bowed sideways by {@code curveRate}, with a filled {@link #drawArrow}
 	 * arrowhead at the end point. Optionally labels the curve at its control point.
+	 * Custom strokes are preserved; BasicStroke caps and joins are temporarily
+	 * adjusted for the curve and restored even if rendering fails.
 	 *
 	 * @param g2                the Graphics2D context (non-null)
 	 * @param x1                x-coordinate of the curve's start
@@ -1133,41 +1120,43 @@ public class DisplayTools {
 		if (g2 == null)
 			return;
 
-		// Filling (not stroking) the curve's own outline below, so butt caps and
-		// bevel joins avoid overshoot artifacts at the path's sharp turns.
-		Stroke oldStroke = g2.getStroke();
-		BasicStroke s = (BasicStroke) oldStroke;
-		g2.setStroke(new BasicStroke(s.getLineWidth(), BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, s.getMiterLimit(),
-				s.getDashArray(), s.getDashPhase()));
+		final Stroke oldStroke = g2.getStroke();
+		try {
+			if (oldStroke instanceof BasicStroke) {
+				BasicStroke s = (BasicStroke) oldStroke;
+				g2.setStroke(new BasicStroke(s.getLineWidth(), BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL,
+						s.getMiterLimit(), s.getDashArray(), s.getDashPhase()));
+			}
 
-		float distance = (float) Math.hypot(x2 - x1, y2 - y1);
-		float midX = (x1 + x2) * 0.5f;
-		float midY = (y1 + y2) * 0.5f;
+			float distance = (float) Math.hypot(x2 - x1, y2 - y1);
+			float midX = (x1 + x2) * 0.5f;
+			float midY = (y1 + y2) * 0.5f;
 
-		// Direction from p1 to p2, then rotated 90 degrees to bow the control
-		// point sideways by curveRate * distance.
-		float direction = (float) Math.atan2(y2 - y1, x2 - x1);
-		float controlX = (float) (midX + Math.cos(direction - Math.PI * 0.5) * distance * curveRate);
-		float controlY = (float) (midY + Math.sin(direction - Math.PI * 0.5) * distance * curveRate);
+			// Direction from p1 to p2, then rotated 90 degrees to bow the control
+			// point sideways by curveRate * distance.
+			float direction = (float) Math.atan2(y2 - y1, x2 - x1);
+			float controlX = (float) (midX + Math.cos(direction - Math.PI * 0.5) * distance * curveRate);
+			float controlY = (float) (midY + Math.sin(direction - Math.PI * 0.5) * distance * curveRate);
 
-		if (label != null)
-			g2.drawString(label, controlX, controlY);
+			if (label != null)
+				g2.drawString(label, controlX, controlY);
 
-		float endDirection = (float) Math.atan2(controlY - y2, controlX - x2);
-		float endDirectionDegrees = endDirection * 180f / (float) Math.PI;
-		drawArrow(g2, x2, y2, arrowLength, arrowBreadthRatio, -(180 - endDirectionDegrees));
+			float endDirection = (float) Math.atan2(controlY - y2, controlX - x2);
+			float endDirectionDegrees = endDirection * 180f / (float) Math.PI;
+			drawArrow(g2, x2, y2, arrowLength, arrowBreadthRatio, -(180 - endDirectionDegrees));
 
-		// Shorten the curve's own end point by arrowLength so it doesn't poke
-		// out past the arrowhead drawn on top of it.
-		float curveEndX = (float) (x2 + Math.cos(endDirection) * arrowLength);
-		float curveEndY = (float) (y2 + Math.sin(endDirection) * arrowLength);
+			// Shorten the curve's own end point by arrowLength so it doesn't poke
+			// out past the arrowhead drawn on top of it.
+			float curveEndX = (float) (x2 + Math.cos(endDirection) * arrowLength);
+			float curveEndY = (float) (y2 + Math.sin(endDirection) * arrowLength);
 
-		Path2D.Float path = new Path2D.Float();
-		path.moveTo(x1, y1);
-		path.quadTo(controlX, controlY, curveEndX, curveEndY);
-		g2.draw(path);
-
-		g2.setStroke(oldStroke);
+			Path2D.Float path = new Path2D.Float();
+			path.moveTo(x1, y1);
+			path.quadTo(controlX, controlY, curveEndX, curveEndY);
+			g2.draw(path);
+		} finally {
+			g2.setStroke(oldStroke);
+		}
 	}
 
 	/**
