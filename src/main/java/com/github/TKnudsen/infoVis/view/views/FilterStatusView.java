@@ -11,8 +11,8 @@ import java.util.List;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
-import com.github.TKnudsen.infoVis.view.interaction.handlers.FilterStatusHander;
-import com.github.TKnudsen.infoVis.view.interaction.handlers.FilterStatusHanders;
+import com.github.TKnudsen.infoVis.view.interaction.handlers.FilterStatusHandler;
+import com.github.TKnudsen.infoVis.view.interaction.handlers.FilterStatusHandlers;
 import com.github.TKnudsen.infoVis.view.panels.barchart.BarChartHorizontalValueBased;
 import com.github.TKnudsen.infoVis.view.panels.barchart.BarChartsValueBased;
 
@@ -35,7 +35,7 @@ public class FilterStatusView<T> extends JPanel {
 
 	private final Collection<T> dataAll;
 
-	private final FilterStatusHander<T> filterStatusHandler;
+	private final FilterStatusHandler<T> filterStatusHandler;
 
 	private final SelectionModel<T> selectionModel;
 
@@ -45,7 +45,7 @@ public class FilterStatusView<T> extends JPanel {
 
 	private boolean drawAxis = false;
 
-	public FilterStatusView(Collection<T> data, FilterStatusHander<T> filterStatusHandler,
+	public FilterStatusView(Collection<T> data, FilterStatusHandler<T> filterStatusHandler,
 			SelectionModel<T> selectionModel, Color defaultColor, Color filterColor, Color selectionColor) {
 		super(new BorderLayout());
 
@@ -79,7 +79,7 @@ public class FilterStatusView<T> extends JPanel {
 		JPanel counts = new JPanel(new GridLayout(0, 1));
 		counts.setPreferredSize(new Dimension(35, 0));
 		counts.add(new JLabel(String.valueOf(dataAll.size()), JLabel.CENTER));
-		counts.add(new JLabel(String.valueOf(FilterStatusHanders.filter(dataAll, filterStatusHandler).size()),
+		counts.add(new JLabel(String.valueOf(FilterStatusHandlers.filter(dataAll, filterStatusHandler).size()),
 				JLabel.CENTER));
 		counts.add(new JLabel(String.valueOf(selectionModel.getSelection().size()), JLabel.CENTER));
 		add(counts, BorderLayout.EAST);
@@ -92,7 +92,7 @@ public class FilterStatusView<T> extends JPanel {
 		bars.add((double) dataAll.size());
 		colors.add(defaultColor);
 
-		bars.add((double) FilterStatusHanders.filter(dataAll, filterStatusHandler).size());
+		bars.add((double) FilterStatusHandlers.filter(dataAll, filterStatusHandler).size());
 		colors.add(filterColor);
 
 		bars.add((double) selectionModel.getSelection().size());
