@@ -1,219 +1,215 @@
-/*
- * Adapted from Swing-Range-Slider (https://github.com/ernieyu/Swing-Range-Slider).
- *
- * The MIT License
- *
- * Copyright (c) 2010 Ernest Yu. All rights reserved.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
- */
 package com.github.TKnudsen.infoVis.view.interaction.controls.rangeSlider;
 
+import javax.swing.BoundedRangeModel;
+import javax.swing.DefaultBoundedRangeModel;
 import javax.swing.JSlider;
+
+import com.github.TKnudsen.infoVis.view.ui.slider.BasicTwoThumbSliderUI;
 
 /**
  * <p>
- * Note that RangeSlider makes use of the default BoundedRangeModel, which
- * supports an inner range defined by a value and an extent. The upper value
- * returned by RangeSlider is simply the lower value plus the extent.
+ * Selects an ordered interval using two mouse-controlled thumbs. Locks prevent
+ * user interaction only; valid application updates remain possible. Invalid
+ * updates throw IllegalArgumentException without modifying the previous state.
+ * Swing change events report continuous adjustment and its completion through
+ * getValueIsAdjusting().
  * </p>
  *
+ * @version 2.0
+ * @since 2026
  */
 public class RangeSlider extends JSlider {
 
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
-
-	/** Lock state for lower thumb */
-	private boolean lowerThumbLocked = false;
-
-	/** Lock state for upper thumb */
-	private boolean upperThumbLocked = false;
+	private boolean lowerThumbLocked;
+	private boolean upperThumbLocked;
 
 	/**
-	 * Creates a horizontal range slider with the specified minimum and maximum
-	 * values. Both thumbs start at their extreme positions.
-	 * 
-	 * @param min minimum value
-	 * @param max maximum value
+	 * Creates a horizontal slider selecting the entire allowed range.
 	 */
 	public RangeSlider(int min, int max) {
-		this(JSlider.HORIZONTAL, min, max, min, max);
+		this(HORIZONTAL, min, max, min, max);
 	}
 
 	/**
-	 * Creates a horizontal range slider with the specified range and initial thumb
-	 * positions.
-	 * 
-	 * @param min        minimum value
-	 * @param max        maximum value
-	 * @param lowerValue initial lower thumb value
-	 * @param upperValue initial upper thumb value
+	 * Creates a horizontal slider with explicit selected bounds.
 	 */
-	public RangeSlider(int min, int max, int lowerValue, int upperValue) {
-		this(JSlider.HORIZONTAL, min, max, lowerValue, upperValue);
+	public RangeSlider(int min, int max, int low, int high) {
+		this(HORIZONTAL, min, max, low, high);
 	}
 
 	/**
-	 * Creates a range slider with the specified orientation, range, and initial
-	 * thumb positions.
-	 * 
-	 * @param orientation JSlider.HORIZONTAL or JSlider.VERTICAL
-	 * @param min         minimum value
-	 * @param max         maximum value
-	 * @param lowerValue  initial lower thumb value
-	 * @param upperValue  initial upper thumb value
-	 * @throws IllegalArgumentException if upperValue < lowerValue
+	 * Creates a slider with explicit orientation and selected bounds. Equal bounds
+	 * are permitted; values outside the allowed range are rejected.
 	 */
-	public RangeSlider(int orientation, int min, int max, int lowerValue, int upperValue) {
-		super(orientation, min, max, lowerValue);
-
-		if (upperValue < lowerValue) {
-			throw new IllegalArgumentException(
-					"upperValue (" + upperValue + ") must be >= lowerValue (" + lowerValue + ")");
-		}
-
-		setHighValue(upperValue);
+	public RangeSlider(int orientation, int min, int max, int low, int high) {
+		super(orientation);
+		setRange(min, max, low, high);
 	}
 
 	/**
-	 * Overrides the superclass method to install the UI delegate to draw two
-	 * thumbs.
+	 * Installs the mouse-only two-thumb UI delegate.
 	 */
 	@Override
 	public void updateUI() {
-		setUI(new RangeSliderUI(this));
+		BasicTwoThumbSliderUI previous = getUI() instanceof BasicTwoThumbSliderUI
+				? (BasicTwoThumbSliderUI) getUI() : null;
+		setUI(new BasicTwoThumbSliderUI(this));
+		if (previous != null) {
+			getRangeSliderUI().setFlipThumb(previous.isFlipThumb());
+			getRangeSliderUI().setRangeColor(previous.getRangeColor());
+		}
 		updateLabelUIs();
 	}
 
-	public RangeSliderUI getRangeSliderUI() {
-		return (RangeSliderUI) ui;
+	/**
+	 * Returns the delegate for configuring thumb appearance and range color.
+	 */
+	public BasicTwoThumbSliderUI getRangeSliderUI() {
+		return (BasicTwoThumbSliderUI) getUI();
 	}
 
 	/**
-	 * Returns the lower value in the range.
+	 * Installs a validated snapshot of the supplied model. Subsequent changes to
+	 * the supplied model do not affect this slider.
 	 */
 	@Override
-	public int getValue() {
-		return super.getValue();
+	public void setModel(BoundedRangeModel model) {
+		if (model == null)
+			throw new IllegalArgumentException("model must not be null");
+		super.setModel(new IntervalModel(model.getMinimum(), model.getMaximum(),
+				model.getValue(), (long) model.getValue() + model.getExtent(), model.getValueIsAdjusting()));
 	}
 
+	/**
+	 * Replaces the allowed range and selection in one validated operation. Change
+	 * listeners observe only the complete new state, with adjustment finished.
+	 */
+	public void setRange(int min, int max, int low, int high) {
+		IntervalModel.validate(min, max, low, high);
+		getModel().setRangeProperties(low, high - low, min, max, false);
+	}
+
+	/**
+	 * Changes both selected bounds together, preserving the adjusting state.
+	 */
+	public void setSelectedRange(int low, int high) {
+		IntervalModel.validate(getMinimum(), getMaximum(), low, high);
+		getModel().setRangeProperties(low, high - low, getMinimum(), getMaximum(), getValueIsAdjusting());
+	}
+
+	/**
+	 * Changes the lower bound while preserving the upper bound, regardless of locks.
+	 */
+	@Override
+	public void setValue(int value) {
+		setSelectedRange(value, getHighValue());
+	}
+
+	/**
+	 * Changes the lower bound; invalid values are rejected.
+	 */
 	public void setLowValue(int value) {
 		setValue(value);
 	}
 
 	/**
-	 * Sets the lower value in the range. If the lower thumb is locked, this method
-	 * returns without making changes.
-	 * 
-	 * @param value the new lower value
-	 */
-	@Override
-	public void setValue(int value) {
-		if (lowerThumbLocked)
-			return; // Ignore if locked
-
-		int oldValue = getValue();
-		if (oldValue == value) {
-			return;
-		}
-
-		int oldExtent = getExtent();
-		int newValue = Math.min(Math.max(getMinimum(), value), oldValue + oldExtent);
-		int newExtent = oldExtent + oldValue - newValue;
-
-		getModel().setRangeProperties(newValue, newExtent, getMinimum(), getMaximum(), getValueIsAdjusting());
-	}
-
-	/**
-	 * Returns the upper value in the range.
-	 * 
-	 * @return int
+	 * Returns the upper bound of the selection.
 	 */
 	public int getHighValue() {
 		return getValue() + getExtent();
 	}
 
+	/**
+	 * Changes the upper bound while preserving the lower bound, regardless of locks.
+	 */
 	public void setHighValue(int value) {
-		if (upperThumbLocked)
-			return; // Ignore if locked
-
-		int lowerValue = getValue();
-		int newExtent = Math.min(Math.max(0, value - lowerValue), getMaximum() - lowerValue);
-
-		setExtent(newExtent);
+		setSelectedRange(getValue(), value);
 	}
 
 	/**
-	 * Checks if the slider is in its starting position (unused), with the lower
-	 * slider at the minimum and the upper slider at the maximum.
-	 * 
-	 * @return true if both thumbs are at their extreme positions, false otherwise
+	 * Returns whether the selection covers the entire allowed range.
 	 */
 	public boolean isInNeutralState() {
-		return getValue() == getMinimum() && (getValue() + getExtent() == getMaximum());
+		return getValue() == getMinimum() && getHighValue() == getMaximum();
 	}
 
 	/**
-	 * Returns whether the lower thumb is locked.
+	 * Returns whether the lower thumb is passive during mouse interaction.
 	 */
 	public boolean isLowerThumbLocked() {
 		return lowerThumbLocked;
 	}
 
 	/**
-	 * Sets whether the lower thumb is locked. When locked, the lower thumb cannot
-	 * be moved via user interaction or programmatic setValue() calls. Note: Both
-	 * thumbs cannot be locked simultaneously.
-	 * 
-	 * @param locked true to lock the lower thumb, false to unlock it
-	 * @throws IllegalStateException if attempting to lock while the upper thumb is
-	 *                               already locked
+	 * Makes the lower thumb passive; both thumbs may be locked simultaneously.
 	 */
 	public void setLowerThumbLocked(boolean locked) {
-//		if (locked && upperThumbLocked)
-//			throw new IllegalStateException("Cannot lock both thumbs simultaneously");
-
-		boolean oldValue = this.lowerThumbLocked;
-		this.lowerThumbLocked = locked;
-		firePropertyChange("lowerThumbLocked", oldValue, locked);
+		boolean previous = lowerThumbLocked;
+		lowerThumbLocked = locked;
+		firePropertyChange("lowerThumbLocked", previous, locked);
+		repaint();
 	}
 
 	/**
-	 * Returns whether the upper thumb is locked.
+	 * Returns whether the upper thumb is passive during mouse interaction.
 	 */
 	public boolean isUpperThumbLocked() {
 		return upperThumbLocked;
 	}
 
 	/**
-	 * Sets whether the upper thumb is locked. Note: Both thumbs cannot be locked
-	 * simultaneously.
+	 * Makes the upper thumb passive without preventing application updates.
 	 */
 	public void setUpperThumbLocked(boolean locked) {
-		if (locked && lowerThumbLocked)
-			throw new IllegalStateException("Cannot lock both thumbs simultaneously");
+		boolean previous = upperThumbLocked;
+		upperThumbLocked = locked;
+		firePropertyChange("upperThumbLocked", previous, locked);
+		repaint();
+	}
 
-		boolean oldValue = this.upperThumbLocked;
-		this.upperThumbLocked = locked;
-		firePropertyChange("upperThumbLocked", oldValue, locked);
+	/**
+	 * Rejects invalid model updates instead of Swing's usual silent clamping.
+	 */
+	private static final class IntervalModel extends DefaultBoundedRangeModel {
+		private static final long serialVersionUID = 1L;
+
+		IntervalModel(int min, int max, int low, long high, boolean adjusting) {
+			validate(min, max, low, high);
+			super.setRangeProperties(low, (int) (high - low), min, max, adjusting);
+		}
+
+		static void validate(int min, int max, int low, long high) {
+			if (min > max || low < min || high > max || low > high || high - low > Integer.MAX_VALUE)
+				throw new IllegalArgumentException("Expected min <= low <= high <= max and an int-sized extent");
+		}
+
+		@Override
+		public void setRangeProperties(int value, int extent, int min, int max, boolean adjusting) {
+			validate(min, max, value, (long) value + extent);
+			super.setRangeProperties(value, extent, min, max, adjusting);
+		}
+
+		@Override
+		public void setValue(int value) {
+			long high = (long) getValue() + getExtent();
+			validate(getMinimum(), getMaximum(), value, high);
+			setRangeProperties(value, (int) (high - value), getMinimum(), getMaximum(), getValueIsAdjusting());
+		}
+
+		@Override
+		public void setExtent(int extent) {
+			setRangeProperties(getValue(), extent, getMinimum(), getMaximum(), getValueIsAdjusting());
+		}
+
+		@Override
+		public void setMinimum(int min) {
+			setRangeProperties(getValue(), getExtent(), min, getMaximum(), getValueIsAdjusting());
+		}
+
+		@Override
+		public void setMaximum(int max) {
+			setRangeProperties(getValue(), getExtent(), getMinimum(), max, getValueIsAdjusting());
+		}
 	}
 }
