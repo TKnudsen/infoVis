@@ -19,10 +19,10 @@ import com.github.TKnudsen.ComplexDataObject.model.io.parsers.objects.BooleanPar
  *
  * @version 1.0
  */
-public class FilterStatusHanders {
+public class FilterStatusHandlers {
 
-	public static <T> FilterStatusHander<T> create() {
-		return new FilterStatusHander<T>();
+	public static <T> FilterStatusHandler<T> create() {
+		return new FilterStatusHandler<T>();
 	}
 
 	/**
@@ -89,7 +89,7 @@ public class FilterStatusHanders {
 		JSONWriter.writeToFile(cdo, fileName);
 	}
 
-	private FilterStatusHanders() {
+	private FilterStatusHandlers() {
 
 	}
 }

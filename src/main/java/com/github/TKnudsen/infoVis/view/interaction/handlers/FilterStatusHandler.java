@@ -11,7 +11,7 @@ import com.github.TKnudsen.infoVis.view.interaction.event.FilterStatusListener;
  * @version 1.04
  * @since 2018
  */
-public class FilterStatusHander<T> implements FilterStatusListener<T>, Predicate<T> {
+public class FilterStatusHandler<T> implements FilterStatusListener<T>, Predicate<T> {
 
 	private final List<Predicate<T>> filters = new ArrayList<>();
 
