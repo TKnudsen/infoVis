@@ -59,13 +59,6 @@ public class InfoVisRangeSlider extends RangeSlider implements IXPositionEncoder
 	/**
 	 * Creates a horizontal slider using the specified min and max with an initial
 	 * value spanning the full range.
-	 * 
-	 * <p>
-	 * Attention: the com.jidesoft.swing.RangeSlider basic class produced an
-	 * IllegalAccessError in the constructor for some configurations. The following
-	 * line executed beforehand helps in some cases:
-	 * {@code LookAndFeelFactory.setDefaultStyle(1);}
-	 * </p>
 	 *
 	 * @param min the minimum value of the slider
 	 * @param max the maximum value of the slider
@@ -77,13 +70,6 @@ public class InfoVisRangeSlider extends RangeSlider implements IXPositionEncoder
 
 	/**
 	 * Creates a horizontal slider using the specified min, max, low and high value.
-	 * 
-	 * <p>
-	 * Attention: the com.jidesoft.swing.RangeSlider basic class produced an
-	 * IllegalAccessError in the constructor for some configurations. The following
-	 * line executed beforehand helps in some cases:
-	 * {@code LookAndFeelFactory.setDefaultStyle(1);}
-	 * </p>
 	 *
 	 * @param min  the minimum value of the slider
 	 * @param max  the maximum value of the slider
