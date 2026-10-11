@@ -102,6 +102,17 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 	private float cutLineHoverTolerance = 8f;
 	private boolean draggingCutLine = false;
 
+	/**
+	 * When false, a left-button drag away from the cut line and a right-button
+	 * drag do nothing (no marquee, no lasso) -- for a caller whose own
+	 * {@link #getSelectionModel()} use doesn't need drag-based multi-select
+	 * (e.g. only ever clears it after a click opens something else), and for
+	 * whom the gesture is otherwise just surprising/unused chrome. A plain
+	 * click still selects, and a plain right-click still toggles the filter
+	 * status either way -- this only gates the two drag gestures.
+	 */
+	private boolean rectangleAndLassoSelectionEnabled = true;
+
 	private Point rectangleSelectionStart;
 	private Point rectangleSelectionEnd;
 
@@ -112,6 +123,13 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 
 	/** Avoids redundant {@link #highlightModel} writes (and so redundant repaints) while the pointer sits still over the same node. */
 	private T lastHoveredNode;
+
+	/**
+	 * An additional, externally supplied highlight criterion, OR'd with {@link
+	 * #highlightModel}'s own all-leaves-selected check -- see {@link
+	 * #setExternalHighlightFunction(Function)}.
+	 */
+	private Function<? super T, Boolean> externalHighlightFunction;
 
 	public DendrogramPanel(T root, Function<T, List<T>> childrenFunction, DendrogramMetric<T> metric) {
 		this(root, childrenFunction, metric, SelectionModels.create(), SelectionModels.create(),
@@ -131,7 +149,8 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 		dendrogramPainter = new DendrogramPainter<>(root, childrenFunction, metric);
 		dendrogramPainter.setHighlightColor(InfoVisColors.SELECTION_COLOR);
 		dendrogramPainter.setSelectedFunction(node -> isFullyInModel(node, selectionModel));
-		dendrogramPainter.setHighlightedFunction(node -> isFullyInModel(node, highlightModel));
+		dendrogramPainter.setHighlightedFunction(node -> isFullyInModel(node, highlightModel)
+				|| (externalHighlightFunction != null && Boolean.TRUE.equals(externalHighlightFunction.apply(node))));
 		dendrogramPainter.setFilteredFunction(node -> isFullyInModel(node, filterModel));
 
 		// each model's own listener, not a method this panel calls itself: when
@@ -181,9 +200,11 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 			@Override
 			public void mousePressed(MouseEvent e) {
 				if (e.getButton() == MouseEvent.BUTTON3) {
-					lassoDragged = false;
-					lassoPoints = new ArrayList<>();
-					lassoPoints.add(e.getPoint());
+					if (rectangleAndLassoSelectionEnabled) {
+						lassoDragged = false;
+						lassoPoints = new ArrayList<>();
+						lassoPoints.add(e.getPoint());
+					}
 					return;
 				}
 				if (e.getButton() != MouseEvent.BUTTON1)
@@ -191,7 +212,7 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 
 				draggingCutLine = isNearCutLine(e.getY());
 				dendrogramPainter.setCutLineDragging(draggingCutLine);
-				if (!draggingCutLine) {
+				if (!draggingCutLine && rectangleAndLassoSelectionEnabled) {
 					rectangleSelectionStart = e.getPoint();
 					rectangleSelectionEnd = e.getPoint();
 				}
@@ -377,6 +398,39 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 		return filterModel;
 	}
 
+	/** @see #rectangleAndLassoSelectionEnabled */
+	public void setRectangleAndLassoSelectionEnabled(boolean rectangleAndLassoSelectionEnabled) {
+		this.rectangleAndLassoSelectionEnabled = rectangleAndLassoSelectionEnabled;
+	}
+
+	/**
+	 * The min/max badge radius {@link DendrogramPainter#frontierRadius} scales
+	 * every frontier node's content badge between (its own subtree "value"
+	 * normalized against the largest currently visible, not a fixed size) --
+	 * the only global lever over badge size this panel exposes, since the
+	 * radius itself is computed per node internally and not interceptable
+	 * from outside. A caller scaling badge size uniformly (e.g. a "bigger
+	 * poses" menu action) should scale both ends of this range by the same
+	 * factor to keep the min/max proportion unchanged.
+	 */
+	public void setRadiusRange(double minRadius, double maxRadius) {
+		dendrogramPainter.setRadiusRange(minRadius, maxRadius);
+		repaint();
+	}
+
+	/**
+	 * An additional highlight criterion evaluated per frontier node directly
+	 * (not via {@link #getHighlightModel()}'s all-structural-leaves-selected
+	 * check), OR'd with it -- for a caller that already knows, by some other
+	 * means, that a given node should read as highlighted (e.g. a cross-view
+	 * selection bridged through a different granularity, where requiring every
+	 * leaf to match would almost never be true). Does not repaint by itself;
+	 * call {@link #repaint()} after changing whatever state the function reads.
+	 */
+	public void setExternalHighlightFunction(Function<? super T, Boolean> externalHighlightFunction) {
+		this.externalHighlightFunction = externalHighlightFunction;
+	}
+
 	/**
 	 * Convenience for {@code getSelectionModel().addSelectionListener(listener)}
 	 * -- fires whenever the user (left-)clicks, rectangle-, or lasso-selects a
@@ -416,6 +470,11 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 
 	public void setNodeContentFunction(Function<? super T, ChartPainter> nodeContentFunction) {
 		dendrogramPainter.setNodeContentFunction(nodeContentFunction);
+	}
+
+	/** @see DendrogramPainter#setHighlightColorFunction(Function) */
+	public void setHighlightColorFunction(Function<? super T, Color> highlightColorFunction) {
+		dendrogramPainter.setHighlightColorFunction(highlightColorFunction);
 	}
 
 	/** Toggles a preview, for every currently-visible frontier node, of where its direct children would land one level deeper. */

@@ -63,6 +63,13 @@ public class DendrogramPainter<T> extends ChartPainter
 	private Set<T> frontier = Collections.emptySet();
 	private List<T> visibleNodes = Collections.emptyList();
 
+	// stroke-thickness tuning for drawEdges()/drawChildIndicators() -- see
+	// densityDampenedStrokeSize's Javadoc
+	private static final double EDGE_WIDTH_RATIO = 0.0014;
+	private static final double CHILD_INDICATOR_WIDTH_RATIO = 0.0008;
+	private static final double DENSITY_BASELINE_SUBTREES = 20;
+	private static final float MAX_STROKE_SIZE = 6f;
+
 	private Color edgeColor = Color.GRAY;
 	private Color frontierColor = new Color(60, 60, 60);
 
@@ -497,9 +504,30 @@ public class DendrogramPainter<T> extends ChartPainter
 					below.y);
 	}
 
+	/**
+	 * Stroke width for {@link #drawEdges}/{@link #drawChildIndicators}: grows
+	 * with the panel's width (wider panel, chunkier hierarchy lines -- the
+	 * existing, intentional behavior) but tempered by two things that weren't
+	 * previously accounted for at all: (1) a lower per-pixel ratio than
+	 * before, since the raw linear growth read as overly thick at large
+	 * widths; (2) a density factor that shrinks the result further once
+	 * {@link #frontier}'s size (the number of currently visible clusters/
+	 * subtrees) exceeds {@link #DENSITY_BASELINE_SUBTREES} -- at 20 subtrees
+	 * or fewer this is a no-op (factor 1.0), but at 80 it's roughly half,
+	 * and at 200 roughly a third, since a dense many-subtree dendrogram
+	 * otherwise reads as pure hierarchy structure with no room left to
+	 * actually see anything else. Floored at 1px, capped at {@link
+	 * #MAX_STROKE_SIZE} regardless of width.
+	 */
+	private float densityDampenedStrokeSize(double widthRatio) {
+		double raw = getRectangle().getWidth() * widthRatio;
+		double densityFactor = Math.min(1.0, Math.sqrt(DENSITY_BASELINE_SUBTREES / Math.max(1, frontier.size())));
+		return (float) Math.max(1.0, Math.min(MAX_STROKE_SIZE, raw * densityFactor));
+	}
+
 	/** For every frontier node, a faint preview edge+dot at each direct child's position, if already laid out. */
 	private void drawChildIndicators(Graphics2D g2) {
-		float strokeSize = (float) Math.max(1.0, getRectangle().getWidth() * 0.0015);
+		float strokeSize = densityDampenedStrokeSize(CHILD_INDICATOR_WIDTH_RATIO);
 		g2.setStroke(new BasicStroke(strokeSize));
 
 		for (T node : visibleNodes) {
@@ -550,7 +578,7 @@ public class DendrogramPainter<T> extends ChartPainter
 	}
 
 	private void drawEdges(Graphics2D g2) {
-		float strokeSize = (float) Math.max(1.0, getRectangle().getWidth() * 0.0025);
+		float strokeSize = densityDampenedStrokeSize(EDGE_WIDTH_RATIO);
 		g2.setStroke(new BasicStroke(strokeSize));
 
 		for (T node : laidOutDescendantsOfVisible()) {
