@@ -25,7 +25,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.y.IYPositionEnco
  * Graphics2D state handling.
  * </p>
  *
- * @version 2.11
+ * @version 2.12
  * @since 2016
  */
 public class BoxPlotVerticalPainter extends BoxPlotPainter implements IYPositionEncoding {
@@ -110,7 +110,7 @@ public class BoxPlotVerticalPainter extends BoxPlotPainter implements IYPosition
 		g2.setPaint(getBorderPaint());
 
 		for (double y : outlierScreenCoordinates)
-			DisplayTools.drawPoint(g2, centerX, (float) y, diameter, false);
+			DisplayTools.drawCircle(g2, centerX, (float) y, diameter, false);
 
 		g2.setPaint(oldPaint);
 	}

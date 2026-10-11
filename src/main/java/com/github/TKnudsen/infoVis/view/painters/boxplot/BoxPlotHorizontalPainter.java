@@ -24,7 +24,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.x.IXPositionEnco
  * Paints a horizontal boxplot using optimized, float-based drawing routines.
  * </p>
  *
- * @version 2.11
+ * @version 2.12
  * @since 2016
  */
 public class BoxPlotHorizontalPainter extends BoxPlotPainter implements IXPositionEncoding {
@@ -115,7 +115,7 @@ public class BoxPlotHorizontalPainter extends BoxPlotPainter implements IXPositi
 		g2.setPaint(getBorderPaint());
 
 		for (double x : outlierScreenCoordinates)
-			DisplayTools.drawPoint(g2, (float) x, centerY, diameter, false);
+			DisplayTools.drawCircle(g2, (float) x, centerY, diameter, false);
 
 		g2.setPaint(oldPaint);
 	}

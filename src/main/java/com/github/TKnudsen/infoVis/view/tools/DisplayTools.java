@@ -16,7 +16,16 @@ import java.awt.geom.RoundRectangle2D;
 import java.util.Objects;
 
 /**
- * @version 2.07
+ * Drawing helpers for Java2D geometry and temporary graphics-state handling.
+ *
+ * <p>
+ * Most drawing helpers return without drawing when the graphics context is null;
+ * drawCross retains its legacy non-null requirement. With a non-null context,
+ * arrow helpers reject non-finite or non-positive head lengths and breadth ratios
+ * with IllegalArgumentException before changing state or drawing.
+ * </p>
+ *
+ * @version 2.08
  * @since 2016
  */
 public class DisplayTools {
@@ -57,8 +66,8 @@ public class DisplayTools {
 	public final static BasicStroke megaThickStroke = BasicStrokeTools.get(9);
 
 	/**
-	 * Fastest version for integer-based drawing. Uses the current Graphics2D paint
-	 * and avoids any allocations.
+	 * Draws a point with integer geometry using the current paint and stroke,
+	 * without allocating a shape in this helper.
 	 *
 	 * @param g2   the Graphics2D context (non-null)
 	 * @param x    center x-coordinate
@@ -84,8 +93,10 @@ public class DisplayTools {
 
 	/**
 	 * Draws a circle centered at the supplied float coordinates, using the current
-	 * paint and stroke. Unlike the double overload, size is a diameter, matching
-	 * the integer overload. Fractional and odd diameters retain their exact center.
+	 * paint and stroke. All drawCircle overloads take a diameter, never a radius.
+	 * Fractional and odd diameters retain their exact center. This float overload
+	 * accepts integer arguments by widening; double arguments require an explicit
+	 * conversion to float.
 	 *
 	 * @param g2       the Graphics2D context; null produces no drawing
 	 * @param centerX  center x-coordinate
@@ -93,7 +104,7 @@ public class DisplayTools {
 	 * @param diameter circle diameter, not radius; values <= 0 default to 1
 	 * @param fill     true to fill the circle, false to draw its outline
 	 */
-	public static void drawPoint(Graphics2D g2, float centerX, float centerY, float diameter, boolean fill) {
+	public static void drawCircle(Graphics2D g2, float centerX, float centerY, float diameter, boolean fill) {
 		if (g2 == null)
 			return;
 		if (diameter <= 0)
@@ -122,6 +133,7 @@ public class DisplayTools {
 	 * @param paint paint to use for this point (may be null)
 	 * @param fill  true to fill, false to draw outline
 	 */
+	@Deprecated
 	public static void drawPoint(Graphics2D g2, int x, int y, int r, Paint paint, boolean fill) {
 		if (g2 == null)
 			return;
@@ -182,6 +194,7 @@ public class DisplayTools {
 	 * @param paint   the paint to use for this point
 	 * @param fill    true to fill the circle, false to draw only the outline
 	 */
+	@Deprecated
 	public static void drawPoint(Graphics2D g2, double centerX, double centerY, double radius, Paint paint,
 			boolean fill) {
 		if (g2 == null)
@@ -253,6 +266,7 @@ public class DisplayTools {
 	 * @param rect  the rectangle to draw (non-null)
 	 * @param paint the paint to apply temporarily (may be {@code null})
 	 */
+	@Deprecated
 	public static void drawRectangle(Graphics2D g2, Rectangle2D rect, Paint paint) {
 		if (g2 == null || rect == null)
 			return;
@@ -322,6 +336,7 @@ public class DisplayTools {
 	 * @param rect  the rectangle to fill (non-null)
 	 * @param paint the paint to apply temporarily (may be {@code null})
 	 */
+	@Deprecated
 	public static void fillRectangle(Graphics2D g2, Rectangle2D rect, Paint paint) {
 		if (g2 == null || rect == null)
 			return;
@@ -337,11 +352,11 @@ public class DisplayTools {
 	}
 
 	/**
-	 * Fastest general-purpose variant for drawing or filling arbitrary shapes.
+	 * Draws arbitrary shapes, optionally filling them before the outline.
 	 * 
 	 * <p>
-	 * Performs exactly one rendering operation (fill or draw) depending on the
-	 * {@code fill} flag. Does <b>not</b> modify paint or stroke.
+	 * Always draws the outline and additionally fills the shape when
+	 * {@code fill} is true. Does not modify paint or stroke.
 	 * </p>
 	 *
 	 * <p>
@@ -378,7 +393,7 @@ public class DisplayTools {
 	 * @param g2          the Graphics2D context (non-null)
 	 * @param shape       the shape to draw or fill (non-null)
 	 * @param fill        if {@code true}, fills the shape; otherwise, draws it
-	 * @param strokeWidth stroke width to use for outlines (ignored for fills)
+	 * @param strokeWidth stroke width applied temporarily, including during fills
 	 * @param color       paint color to use (may be {@code null})
 	 */
 	public static void drawShape(Graphics2D g2, Shape shape, boolean fill, float strokeWidth, Paint color) {
@@ -422,6 +437,7 @@ public class DisplayTools {
 	 * @param midY Y
 	 * @param size size
 	 */
+	@Deprecated
 	public static void drawCross(Graphics2D g2, double midX, double midY, double size) {
 		Objects.requireNonNull(g2);
 
@@ -583,31 +599,10 @@ public class DisplayTools {
 		drawLine(g2, x1.floatValue(), y1.floatValue(), x2.floatValue(), y2.floatValue(), stroke, paint);
 	}
 
-//	/**
-//	 * 
-//	 * @param g2      g2
-//	 * @param xPoints x
-//	 * @param yPoints y
-//	 * @param closed  if closed
-//	 * @param fill    if fill
-//	 */
-//	public static void drawPath(Graphics2D g2, double[] xPoints, double[] yPoints, boolean closed, boolean fill) {
-//		Objects.requireNonNull(g2);
 //
-//		GeneralPath filledPolygon = new GeneralPath(GeneralPath.WIND_EVEN_ODD, xPoints.length);
 //
-//		filledPolygon.moveTo(xPoints[0], yPoints[0]);
-//		for (int index = 1; index < xPoints.length; index++) {
-//			filledPolygon.lineTo(xPoints[index], yPoints[index]);
-//		}
-//		if (closed)
-//			filledPolygon.closePath();
 //
-//		if (fill)
-//			g2.fill(filledPolygon);
 //
-//		g2.draw(filledPolygon);
-//	}
 
 	/**
 	 * Draws or fills a polygonal path while preserving double-precision
@@ -671,54 +666,19 @@ public class DisplayTools {
 			g2.drawPolyline(xPoints, yPoints, n);
 	}
 
-//	/**
-//	 * draws a Rectangle with rounded edges. a Cube. The background of this tricky
-//	 * object consists of 7 single shapes, so you better don`t use semi-transparent
-//	 * colors to omit pixel artifacts.
-//	 * 
-//	 * @param g2             g2
-//	 * @param rect           rectangle
-//	 * @param xArc           x
-//	 * @param yArc           y
-//	 * @param background     background color
-//	 * @param surroundStroke stroke
-//	 * @param surroundColor  color
-//	 */
-//	public static void drawCube(Graphics2D g2, Rectangle2D rect, double xArc, double yArc, Paint background,
-//			BasicStroke surroundStroke, Paint surroundColor) {
-//		Objects.requireNonNull(g2);
 //
-//		Paint c = g2.getPaint();
-//		Stroke s = g2.getStroke();
 //
-//		// Ellipse2D...
-//		RoundRectangle2D rr = new RoundRectangle2D.Double(rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight(),
-//				xArc, yArc);
 //
-//		if (background != null) {
-//			g2.setPaint(background);
-//			g2.fill(rr);
-//		}
 //
-//		if (surroundColor != null)
-//			g2.setPaint(surroundColor);
-//		if (surroundStroke != null)
-//			g2.setStroke(surroundStroke);
-//		g2.draw(rr);
 //
-//		// write back
-//		g2.setStroke(s);
-//		g2.setPaint(c);
-//	}
 
 	/**
-	 * Fastest variant for drawing a rounded rectangle ("cube") with optional
+	 * Draws a rounded rectangle ("cube") with optional
 	 * background and stroke.
 	 *
 	 * <p>
-	 * Reuses a thread-local {@link RoundRectangle2D.Double} to avoid heap allocation
-	 * and restores paint and stroke even if rendering fails. Designed for
-	 * high-frequency rendering loops.
+	 * Reuses a thread-local {@link RoundRectangle2D.Double} after its first
+	 * allocation and restores paint and stroke even if rendering fails.
 	 * </p>
 	 *
 	 * @param g2             Graphics2D context (non-null)
@@ -760,40 +720,16 @@ public class DisplayTools {
 	private static final ThreadLocal<RoundRectangle2D.Double> THREAD_LOCAL_ROUND_RECT = ThreadLocal
 			.withInitial(RoundRectangle2D.Double::new);
 
-//	/**
-//	 * 
-//	 * @param g2        g2
-//	 * @param x         x
-//	 * @param y         y
-//	 * @param width     width
-//	 * @param height    height
-//	 * @param arcWidth  arc width
-//	 * @param arcHeight arc height
-//	 * @param color     color
-//	 */
-//	public static void drawRoundRect(Graphics2D g2, int x, int y, int width, int height, int arcWidth, int arcHeight,
-//			Paint color) {
-//		Objects.requireNonNull(g2);
 //
-//		Paint c = g2.getPaint();
-//		Stroke s = g2.getStroke();
 //
-//		g2.setPaint(color);
-//		g2.setStroke(standardStroke);
-//		g2.fillRoundRect(x, y, width, height, arcWidth, arcHeight);
-//		g2.drawRoundRect(x, y, width, height, arcWidth, arcHeight);
 //
-//		// write back
-//		g2.setStroke(s);
-//		g2.setPaint(c);
-//	}
 
 	/**
-	 * Fastest variant for drawing and filling a rounded rectangle.
+	 * Draws a rounded rectangle outline, optionally filling it first.
 	 *
 	 * <p>
-	 * Avoids per-call allocations and conditional state changes to minimize Java2D
-	 * pipeline stalls. Designed for use inside high-frequency render loops.
+	 * Uses integer Java2D primitives and restores the previous paint and
+	 * stroke even if rendering fails.
 	 * </p>
 	 *
 	 * @param g2        the Graphics2D context (non-null)
@@ -828,33 +764,13 @@ public class DisplayTools {
 		}
 	}
 
-//	/**
-//	 * paints a button-like primitive.
-//	 * 
-//	 * @param g2      g2
-//	 * @param centerX x
-//	 * @param centerY y
-//	 * @param radius  r
-//	 */
-//	public static void drawButton(Graphics2D g2, int centerX, int centerY, int radius) {
-//		Objects.requireNonNull(g2);
 //
-//		Stroke s = g2.getStroke();
-//		Paint c = g2.getPaint();
 //
-//		drawPoint(g2, centerX, centerY, radius, Color.WHITE, true);
-//		drawPoint(g2, centerX, centerY, radius + 1, Color.LIGHT_GRAY, false);
-//		drawLine(g2, centerX - radius / 3.0, centerY, centerX + radius / 3.0, centerY);
 //
-//		g2.setStroke(BasicStrokeTools.get(2));
-//		g2.setColor(Color.LIGHT_GRAY);
 //
-//		g2.setPaint(c);
-//		g2.setStroke(s);
-//	}
 
 	/**
-	 * Fastest version of a simple button-like primitive.
+	 * Draws a simple button-like primitive.
 	 *
 	 * <p>
 	 * Draws a filled circle with a subtle light-gray border and a horizontal line
@@ -864,7 +780,7 @@ public class DisplayTools {
 	 *
 	 * <p>
 	 * Restores paint and stroke even if rendering fails. Uses integer
-	 * rasterization for speed and predictable pixel alignment.
+	 * geometry for its circle and line primitives.
 	 * </p>
 	 *
 	 * @param g2      the Graphics2D context (non-null)
@@ -895,26 +811,10 @@ public class DisplayTools {
 		}
 	}
 
-//	/**
-//	 * 
-//	 * @param g2    g2
-//	 * @param text  text
-//	 * @param x     x
-//	 * @param y     y
-//	 * @param angle angle
-//	 */
-//	public static void drawRotatedString(Graphics2D g2, String text, float x, float y, double angle) {
-//		Objects.requireNonNull(g2);
 //
-//		AffineTransform old = g2.getTransform();
-//		AffineTransform rotate = AffineTransform.getRotateInstance(angle, x, y);
-//		g2.transform(rotate);
-//		g2.drawString(text, x, y);
-//		g2.setTransform(old);
-//	}
 
 	/**
-	 * Fastest version for drawing a rotated string.
+	 * Draws a rotated string.
 	 *
 	 * <p>
 	 * Saves the current transform and restores it even if rendering fails.
@@ -947,35 +847,14 @@ public class DisplayTools {
 		}
 	}
 
-//	/**
-//	 * creates a diamond shape
-//	 * 
-//	 * @param centerX x
-//	 * @param centerY y
-//	 * @param width   width
-//	 * @param height  height
-//	 * @return the path 2d
-//	 */
-//	public static Path2D.Double createDiamond(double centerX, double centerY, double width, double height) {
-//		Path2D.Double diamond = new Path2D.Double();
 //
-//		diamond.moveTo(centerX - width * 0.5, centerY - height * 0.5 + height / 2);
-//		diamond.lineTo(centerX - width * 0.5 + width / 2, centerY - height * 0.5);
-//		diamond.lineTo(centerX - width * 0.5 + width, centerY - height * 0.5 + height / 2);
-//		diamond.lineTo(centerX - width * 0.5 + width / 2, centerY - height * 0.5 + height);
-//		diamond.closePath();
 //
-//		return diamond;
-//	}
 
 	/**
 	 * Creates a diamond-shaped {@link Path2D.Float} centered at the given position.
 	 *
 	 * <p>
-	 * This variant minimizes arithmetic and object allocation cost. It uses
-	 * single-precision math for better performance during bulk rendering and
-	 * constructs the shape directly in path coordinates without intermediate
-	 * expressions.
+	 * Uses float coordinates and constructs the shape directly as a path.
 	 * </p>
 	 *
 	 * <p>
@@ -1013,7 +892,7 @@ public class DisplayTools {
 	 * {@code (x, y)}.
 	 *
 	 * <p>
-	 * The shape is built pointing in the negative-x direction (left) and then
+	 * The shape is built pointing in the positive-x direction (right) and then
 	 * rotated in place around its tip by {@code angleDegrees} (clockwise, screen
 	 * coordinates). Fills using the current paint of {@code g2}. For a custom
 	 * stroke, the arrowhead inset uses a nominal width of one pixel.
@@ -1022,15 +901,18 @@ public class DisplayTools {
 	 * @param g2           the Graphics2D context (non-null)
 	 * @param x            x-coordinate of the arrow's tip
 	 * @param y            y-coordinate of the arrow's tip
-	 * @param arrowLength  length of the arrow from tip to tail
-	 * @param arrowRatio   ratio of arrow breadth to length; 0.5 is a reasonable
-	 *                     starting point
+	 * @param arrowLength  positive finite nominal head length; the tail inset also depends on stroke width
+	 * @param arrowRatio   positive finite ratio of tail half-breadth to nominal
+	 *                     head length; full tail breadth is twice this ratio times length
 	 * @param angleDegrees rotation of the arrow around its tip, in degrees
+	 * @throws IllegalArgumentException if the head length or breadth ratio is
+	 *                                  non-finite or not positive, with a non-null context
 	 */
 	public static void drawArrow(Graphics2D g2, float x, float y, float arrowLength, float arrowRatio,
 			float angleDegrees) {
 		if (g2 == null)
 			return;
+		requireArrowGeometry(arrowLength, arrowRatio);
 
 		final float waistFactor = 0.5f;
 
@@ -1073,16 +955,19 @@ public class DisplayTools {
 	 * @param g2           the Graphics2D context (non-null)
 	 * @param x            x-coordinate of the arrow's tip
 	 * @param y            y-coordinate of the arrow's tip
-	 * @param arrowLength  length of the head, from tip to tail
-	 * @param arrowRatio   ratio of head breadth to length; 0.5 is a reasonable
-	 *                     starting point
+	 * @param arrowLength  positive finite nominal head length
+	 * @param arrowRatio   positive finite ratio of tail half-breadth to nominal
+	 *                     head length; full tail breadth is twice this ratio times length
 	 * @param angleDegrees rotation of the arrow around its tip, in degrees
 	 * @param shaftLength  length of the shaft, drawn from the tip backward
+	 * @throws IllegalArgumentException if the head length or breadth ratio is
+	 *                                  non-finite or not positive, with a non-null context
 	 */
 	public static void drawArrow(Graphics2D g2, float x, float y, float arrowLength, float arrowRatio,
 			float angleDegrees, float shaftLength) {
 		if (g2 == null)
 			return;
+		requireArrowGeometry(arrowLength, arrowRatio);
 
 		double angleRad = Math.toRadians(angleDegrees);
 		float shaftStartX = x - (float) (Math.cos(angleRad) * shaftLength);
@@ -1109,16 +994,20 @@ public class DisplayTools {
 	 * @param curveRate         how far the curve bows away from the straight line
 	 *                          between the two points, as a fraction of their
 	 *                          distance; 0 draws a straight line
-	 * @param arrowLength       length of the arrowhead
-	 * @param arrowBreadthRatio ratio of arrowhead breadth to length; 0.5 is a
-	 *                          reasonable starting point
+	 * @param arrowLength       positive finite nominal length of the arrowhead
+	 * @param arrowBreadthRatio positive finite ratio of tail half-breadth to
+	 *                          nominal head length; full tail breadth is twice this
+	 *                          ratio times length
 	 * @param label             optional label drawn at the curve's control point
 	 *                          (may be {@code null})
+	 * @throws IllegalArgumentException if the head length or breadth ratio is
+	 *                                  non-finite or not positive, with a non-null context
 	 */
 	public static void drawCurvedArrow(Graphics2D g2, float x1, float y1, float x2, float y2, float curveRate,
 			float arrowLength, float arrowBreadthRatio, String label) {
 		if (g2 == null)
 			return;
+		requireArrowGeometry(arrowLength, arrowBreadthRatio);
 
 		final Stroke oldStroke = g2.getStroke();
 		try {
@@ -1157,6 +1046,16 @@ public class DisplayTools {
 		} finally {
 			g2.setStroke(oldStroke);
 		}
+	}
+
+	/**
+	 * Rejects invalid arrowhead geometry before any drawing or graphics-state change.
+	 */
+	private static void requireArrowGeometry(float arrowLength, float arrowRatio) {
+		if (!(arrowLength > 0) || !Float.isFinite(arrowLength))
+			throw new IllegalArgumentException("arrowLength must be finite and > 0: " + arrowLength);
+		if (!(arrowRatio > 0) || !Float.isFinite(arrowRatio))
+			throw new IllegalArgumentException("arrowRatio must be finite and > 0: " + arrowRatio);
 	}
 
 	/**
