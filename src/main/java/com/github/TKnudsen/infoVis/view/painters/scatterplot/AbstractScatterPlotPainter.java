@@ -345,7 +345,7 @@ public abstract class AbstractScatterPlotPainter<T> extends ChartPainter impleme
 	private void drawPointHighlighted(Graphics2D g2, Point2D point, float pointSize, Paint pointPaint, boolean selected,
 			boolean highlighted) {
 		if (highlighted) {
-			// drawn larger than the selection outline (pointSize * 1.66, see
+			// drawn larger than the selection outline (at least size + 2, see
 			// drawPoint) and BEFORE it, so a point that is both selected and
 			// highlighted still shows the highlight as an outer ring, rather than
 			// the selection outline fully covering it
@@ -359,13 +359,14 @@ public abstract class AbstractScatterPlotPainter<T> extends ChartPainter impleme
 
 	/**
 	 * Draws a single point at {@code point}; if {@code selected}, first draws a
-	 * larger point in {@link #selectionPaint} behind it as a selection outline.
+	 * larger point in {@link #selectionPaint} behind it as a selection outline
+	 * at least two user-space pixels thick, measured from the visible point radius.
 	 */
 	protected void drawPoint(Graphics2D g2, Point2D point, float pointSize, Paint pointPaint, boolean selected) {
 
 		float size = pointSize * 1.33f;
 		if (selected) {
-			double pointSizeBig = Math.max(pointSize * 1.66f, pointSize + 2);
+			double pointSizeBig = Math.max(pointSize * 1.66f, size + 2);
 			g2.setPaint(selectionPaint);
 			DisplayTools.drawPoint(g2, point.getX(), point.getY(), pointSizeBig, true);
 			g2.setPaint(pointPaint);

@@ -25,7 +25,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.y.IYPositionEnco
  * Graphics2D state handling.
  * </p>
  *
- * @version 2.1 (refactored for performance)
+ * @version 2.11
  * @since 2016
  */
 public class BoxPlotVerticalPainter extends BoxPlotPainter implements IYPositionEncoding {
@@ -93,20 +93,24 @@ public class BoxPlotVerticalPainter extends BoxPlotPainter implements IYPosition
 		g2.setPaint(oldPaint);
 	}
 
+	/**
+	 * Centers outlier outlines using float coordinates without integer rounding.
+	 * Retains the previous diameter calculation so marker sizes remain unchanged.
+	 */
 	@Override
 	protected void drawOutliers(Graphics2D g2) {
 		if (getChartRectangle() == null || outlierScreenCoordinates == null || outlierScreenCoordinates.length == 0)
 			return;
 
-		final int centerX = (int) Math.round(getChartRectangle().getCenterX());
-		final int radius = (int) Math.max(1, Math.min(getChartRectangle().getWidth() * 0.25,
+		final float centerX = (float) getChartRectangle().getCenterX();
+		final float diameter = (int) Math.max(1, Math.min(getChartRectangle().getWidth() * 0.25,
 				Math.min(getChartRectangle().getHeight() * 0.25, stroke.getLineWidth() * 3)));
 
 		final Paint oldPaint = g2.getPaint();
 		g2.setPaint(getBorderPaint());
 
 		for (double y : outlierScreenCoordinates)
-			DisplayTools.drawPoint(g2, centerX, (int) Math.round(y), radius, false);
+			DisplayTools.drawPoint(g2, centerX, (float) y, diameter, false);
 
 		g2.setPaint(oldPaint);
 	}

@@ -24,7 +24,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.x.IXPositionEnco
  * Paints a horizontal boxplot using optimized, float-based drawing routines.
  * </p>
  *
- * @version 2.1 (refactored for performance)
+ * @version 2.11
  * @since 2016
  */
 public class BoxPlotHorizontalPainter extends BoxPlotPainter implements IXPositionEncoding {
@@ -98,20 +98,24 @@ public class BoxPlotHorizontalPainter extends BoxPlotPainter implements IXPositi
 		g2.setStroke(oldStroke);
 	}
 
+	/**
+	 * Centers outlier outlines using float coordinates without integer rounding.
+	 * Retains the previous diameter calculation so marker sizes remain unchanged.
+	 */
 	@Override
 	protected void drawOutliers(Graphics2D g2) {
 		if (getChartRectangle() == null || outlierScreenCoordinates == null || outlierScreenCoordinates.length == 0)
 			return;
 
 		// Pre-compute constants and reuse paint
-		final int centerY = (int) Math.round(getChartRectangle().getCenterY());
-		final int radius = (int) Math.max(1, Math.min(getChartRectangle().getHeight() * 0.15, stroke.getLineWidth() * 4));
+		final float centerY = (float) getChartRectangle().getCenterY();
+		final float diameter = (int) Math.max(1, Math.min(getChartRectangle().getHeight() * 0.15, stroke.getLineWidth() * 4));
 
 		final Paint oldPaint = g2.getPaint();
 		g2.setPaint(getBorderPaint());
 
 		for (double x : outlierScreenCoordinates)
-			DisplayTools.drawPoint(g2, (int) Math.round(x), centerY, radius, false);
+			DisplayTools.drawPoint(g2, (float) x, centerY, diameter, false);
 
 		g2.setPaint(oldPaint);
 	}

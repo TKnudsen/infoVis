@@ -21,7 +21,7 @@ import com.github.TKnudsen.infoVis.view.tools.DisplayTools;
  * space.
  * </p>
  *
- * @version 1.2 -- start/end points are now marked blue/orange (a directional
+ * @version 1.4 -- start/end points are now marked blue/orange (a directional
  *          cue carried over from the legacy PainterLib TrajectoryPainter,
  *          which this class otherwise fully supersedes -- overlaid on top of
  *          screenPoints rather than tracked via drawPoint()'s call order,
@@ -66,7 +66,7 @@ public class TrajectoryPainter<T> extends ScatterPlotPainter<T> {
 		Point2D start = screenPoints.get(0);
 		if (start != null) {
 			g2.setPaint(Color.BLUE);
-			DisplayTools.drawPoint(g2, (float) start.getX(), (float) start.getY(),
+			DisplayTools.drawPoint(g2, start.getX(), start.getY(),
 					pointSize * START_END_MARKER_SIZE_FACTOR, true);
 		}
 
@@ -74,7 +74,7 @@ public class TrajectoryPainter<T> extends ScatterPlotPainter<T> {
 			Point2D end = screenPoints.get(screenPoints.size() - 1);
 			if (end != null) {
 				g2.setPaint(Color.ORANGE);
-				DisplayTools.drawPoint(g2, (float) end.getX(), (float) end.getY(),
+				DisplayTools.drawPoint(g2, end.getX(), end.getY(),
 						pointSize * START_END_MARKER_SIZE_FACTOR, true);
 			}
 		}
@@ -126,12 +126,12 @@ public class TrajectoryPainter<T> extends ScatterPlotPainter<T> {
 		final Paint oldPaint = g2.getPaint();
 		if (selected) {
 			g2.setPaint(Color.BLACK);
-			DisplayTools.drawPoint(g2, x, y, pointSize * 1.66f, true);
+			DisplayTools.drawPoint(g2, (double) x, (double) y, Math.max(pointSize * 1.66f, pointSize * 1.33f + 2), true);
 			g2.setPaint(pointPaint);
-			DisplayTools.drawPoint(g2, x, y, pointSize * 1.33f, true);
+			DisplayTools.drawPoint(g2, (double) x, (double) y, pointSize * 1.33f, true);
 		} else {
 			g2.setPaint(pointPaint);
-			DisplayTools.drawPoint(g2, x, y, pointSize * 1.33f, true);
+			DisplayTools.drawPoint(g2, (double) x, (double) y, pointSize * 1.33f, true);
 		}
 		g2.setPaint(oldPaint);
 
