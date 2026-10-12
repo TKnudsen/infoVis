@@ -33,6 +33,7 @@ import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
 import com.github.TKnudsen.infoVis.view.panels.layout.edge.CurvedArrowEdgeDrawer;
 import com.github.TKnudsen.infoVis.view.panels.layout.edge.EdgeDrawer;
 import com.github.TKnudsen.infoVis.view.panels.layout.forces.DensityNormalizedPairwiseRepulsionForce;
+import com.github.TKnudsen.infoVis.view.panels.layout.forces.EdgeAttractionForce;
 import com.github.TKnudsen.infoVis.view.panels.layout.forces.ShapeBoundsRepulsionForce;
 import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationTheme;
 import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationThemeHandler;
@@ -110,6 +111,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	private static final double PAIRWISE_REPULSION_WEIGHT = 0.6;
 	private static final double SHAPE_BOUNDS_REPULSION_WEIGHT = 0.2;
 	private static final double BORDER_REPULSION_WEIGHT = 0.15;
+	private static final double EDGE_ATTRACTION_WEIGHT = 0.3;
 
 	private static final double MIN_ZOOM = 0.2;
 	private static final double MAX_ZOOM = 8.0;
@@ -172,6 +174,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	private final DensityNormalizedPairwiseRepulsionForce pairwiseRepulsionForce;
 	private final ShapeBoundsRepulsionForce shapeBoundsRepulsionForce = new ShapeBoundsRepulsionForce();
 	private final ShapeBoundsBorderRepulsionForce shapeBoundsBorderRepulsionForce;
+	private final EdgeAttractionForce edgeAttractionForce;
 
 	/**
 	 * @param nodes                  the diagram's nodes; identity (reference), not
@@ -227,9 +230,13 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		this.shapeBoundsBorderRepulsionForce = new ShapeBoundsBorderRepulsionForce(borderRectangle());
 		this.shapeBoundsBorderRepulsionForce.setWeight(BORDER_REPULSION_WEIGHT);
 
+		this.edgeAttractionForce = new EdgeAttractionForce(new IdentityHashMap<>());
+		this.edgeAttractionForce.setWeight(EDGE_ATTRACTION_WEIGHT);
+		rebuildEdgeAttractionForce();
+
 		this.layouter = new Layouter<>(layout);
 		for (Aspect aspect : List.of(targetPositionForce, pairwiseRepulsionForce, shapeBoundsRepulsionForce,
-				shapeBoundsBorderRepulsionForce))
+				shapeBoundsBorderRepulsionForce, edgeAttractionForce))
 			layouter.addAspect(aspect);
 
 		// setLayouterData (inherited from javagl's LayoutPanel) stores the step's
@@ -390,14 +397,14 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 
 	/**
 	 * The declutter physics' force {@link Aspect}s (target-position,
-	 * pairwise-repulsion, shape-bounds-repulsion, border-repulsion), in the
-	 * order they were added to the {@link Layouter} -- for interactive steering
-	 * UIs (e.g. {@link LayoutSteeringPanel}) that expose each aspect's weight
-	 * and force-quality independently.
+	 * pairwise-repulsion, shape-bounds-repulsion, border-repulsion,
+	 * edge-attraction), in the order they were added to the {@link Layouter}
+	 * -- for interactive steering UIs (e.g. {@link LayoutSteeringPanel}) that
+	 * expose each aspect's weight and force-quality independently.
 	 */
 	public List<Aspect> getAspects() {
 		return List.of(targetPositionForce, pairwiseRepulsionForce, shapeBoundsRepulsionForce,
-				shapeBoundsBorderRepulsionForce);
+				shapeBoundsBorderRepulsionForce, edgeAttractionForce);
 	}
 
 	/** Persistent (click/drag-driven) selection -- the same model passed into the constructor. */
@@ -472,6 +479,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		}
 
 		pairwiseRepulsionForce.precomputeNeighborDensity(getLayoutObjects());
+		rebuildEdgeAttractionForce();
 		// the new node otherwise keeps whatever size createNode() gave it (the
 		// plain default, unweighted) until something else happens to refresh
 		// sizes -- only actually does anything while weighted sizing is engaged
@@ -496,6 +504,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 			row.remove(id);
 
 		pairwiseRepulsionForce.precomputeNeighborDensity(getLayoutObjects());
+		rebuildEdgeAttractionForce();
 		// the remaining nodes' min/max weight normalization may have shifted now
 		// that this node is gone -- same guard as addNode's own call
 		refreshNodeSizes();
@@ -668,6 +677,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	/** Clears the edge-weight cache (e.g. after the data backing {@code edgeWeightFunction} changed) and repaints. */
 	public void invalidateEdgeWeights() {
 		edgeWeightCache.clear();
+		rebuildEdgeAttractionForce();
 		repaint();
 	}
 
@@ -679,6 +689,42 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		double weight = edgeWeightFunction.applyAsDouble(a, b);
 		edgeWeightCache.get(idA).put(idB, weight);
 		return weight;
+	}
+
+	/**
+	 * Rebuilds {@link #edgeAttractionForce}'s directed edge set from {@link
+	 * #edgeWeightFunction}, same source and same ordered-pair iteration {@link
+	 * #drawEdges(Graphics2D)} already uses -- called wherever the node set or
+	 * the underlying edge data changes (construction, {@link #addNode}/{@link
+	 * #removeNode}, {@link #invalidateEdgeWeights()}), so the force stays a
+	 * directed mirror of whatever edges are actually drawn, not whatever was
+	 * last known.
+	 */
+	private void rebuildEdgeAttractionForce() {
+		if (edgeWeightFunction == null) {
+			edgeAttractionForce.setDirectedWeights(Map.of());
+			return;
+		}
+
+		Map<LayoutObject, Map<LayoutObject, Double>> directedWeights = new IdentityHashMap<>();
+		for (Map.Entry<T, Long> entryA : nodeIds.entrySet())
+			for (Map.Entry<T, Long> entryB : nodeIds.entrySet()) {
+				if (entryA.getValue().equals(entryB.getValue()))
+					continue;
+
+				double weight = getEdgeWeight(entryA.getKey(), entryA.getValue(), entryB.getKey(), entryB.getValue());
+				if (Double.isNaN(weight) || weight <= 0)
+					continue;
+
+				PainterLayoutObject source = getLayoutObject(entryA.getValue());
+				PainterLayoutObject target = getLayoutObject(entryB.getValue());
+				if (source == null || target == null)
+					continue;
+
+				directedWeights.computeIfAbsent(source, k -> new IdentityHashMap<>()).put(target, weight);
+			}
+
+		edgeAttractionForce.setDirectedWeights(directedWeights);
 	}
 
 	private void drawEdges(Graphics2D g2) {
