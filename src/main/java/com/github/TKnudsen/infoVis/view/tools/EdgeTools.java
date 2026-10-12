@@ -3,6 +3,7 @@ package com.github.TKnudsen.infoVis.view.tools;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.geom.QuadCurve2D;
 import java.util.logging.Logger;
 
 /**
@@ -15,12 +16,12 @@ import java.util.logging.Logger;
  * styles, rather than a separate straight-line branch.
  *
  * <p>
- * Generalizes geometry that both {@code relation-discovery}'s {@code
- * BinGraphLayoutUtility} and (legacy) the application's node-link overview
- * independently computed for the same purpose.
+ * Generalizes geometry that {@code relation-discovery}'s {@code
+ * BinGraphLayoutUtility} and another node-link view independently computed
+ * for the same purpose.
  * </p>
  *
- * @version 1.0
+ * @version 1.01
  * @since 2026
  */
 public class EdgeTools {
@@ -70,7 +71,8 @@ public class EdgeTools {
 	 * @param curvature   bow of the curve, as a ratio of the edge length; 0 draws
 	 *                    a straight arrow
 	 * @param arrowLength arrowhead length, in the same units as the node
-	 *                    rectangles (typically world/layout units, scaled by the
+	 *                    rectangles; zero draws the complete curve without an arrowhead
+	 *                    (typically world/layout units, scaled by the
 	 *                    caller, e.g. relative to panel or world size)
 	 * @param label       drawn at the curve's control point if non-null
 	 */
@@ -81,8 +83,16 @@ public class EdgeTools {
 		float alpha = (float) Math.max(0, Math.min(1, weight));
 		g2.setColor(ColorTools.setAlpha(color, alpha));
 
-		DisplayTools.drawCurvedArrow(g2, (float) points[0], (float) points[1], (float) points[2], (float) points[3],
-				(float) curvature, arrowLength, arrowBreadthRatio, label);
+		if (arrowLength == 0) {
+			double dx = points[2] - points[0], dy = points[3] - points[1];
+			double controlX = (points[0] + points[2]) * 0.5 + dy * curvature;
+			double controlY = (points[1] + points[3]) * 0.5 - dx * curvature;
+			g2.draw(new QuadCurve2D.Double(points[0], points[1], controlX, controlY, points[2], points[3]));
+			if (label != null) g2.drawString(label, (float) controlX, (float) controlY);
+		} else {
+			DisplayTools.drawCurvedArrow(g2, (float) points[0], (float) points[1], (float) points[2], (float) points[3],
+					(float) curvature, arrowLength, arrowBreadthRatio, label);
+		}
 	}
 
 	private EdgeTools() {
