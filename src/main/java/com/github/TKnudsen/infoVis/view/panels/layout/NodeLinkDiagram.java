@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.ToDoubleBiFunction;
+import java.util.function.ToDoubleFunction;
 
 import com.github.TKnudsen.infoVis.view.interaction.IClickSelection;
 import com.github.TKnudsen.infoVis.view.interaction.IRectangleSelection;
@@ -137,6 +138,11 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	private boolean worldSizeExplicitlySet = false;
 	private double defaultNodeWidth = DEFAULT_NODE_SIZE;
 	private double defaultNodeHeight = DEFAULT_NODE_SIZE;
+
+	/** See {@link #setSizeWeightFunction(ToDoubleFunction)}. Null (the default) means every node stays at {@link #defaultNodeWidth}/{@link #defaultNodeHeight}. */
+	private ToDoubleFunction<T> sizeWeightOf = null;
+	/** See {@link #setSizeWeightScale(double)}. */
+	private double sizeWeightScale = 0.0;
 
 	// ==================== INTERACTION ====================
 
@@ -304,6 +310,79 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		this.defaultNodeHeight = height;
 	}
 
+	/**
+	 * Lets each node's rendered size vary with a caller-supplied per-node value
+	 * (e.g. cluster size) around {@link #defaultNodeWidth}/{@link
+	 * #defaultNodeHeight}, instead of every node sharing one fixed size --
+	 * ported from {@code relation-discovery}'s own bin-glyph "interestingness"
+	 * sizing ({@code BinGraphCanvas#refreshBinShapes}), generalized to any
+	 * {@code T} and any caller-chosen weight. Null (the default) disables
+	 * weighting entirely: every node stays at the plain default size, exactly
+	 * today's behavior.
+	 *
+	 * @param sizeWeightOf the per-node weight (any scale; only relative
+	 *                     differences across the CURRENT node set matter, since
+	 *                     it's normalized against their own min/max every
+	 *                     refresh) or {@code null} to disable weighting
+	 */
+	public void setSizeWeightFunction(ToDoubleFunction<T> sizeWeightOf) {
+		this.sizeWeightOf = sizeWeightOf;
+		refreshNodeSizes();
+	}
+
+	/**
+	 * How strongly {@link #setSizeWeightFunction(ToDoubleFunction)}'s weight
+	 * spreads node sizes around the default: 0 keeps every node at the default
+	 * size regardless of weight (same effect as a null weight function); 1.0
+	 * spreads sizes by the full ratio {@code relation-discovery}'s own default
+	 * spread uses. Values are not clamped, so a caller can exaggerate the
+	 * spread beyond 1.0 if that reads better for a particular dataset.
+	 */
+	public void setSizeWeightScale(double sizeWeightScale) {
+		this.sizeWeightScale = sizeWeightScale;
+		refreshNodeSizes();
+	}
+
+	public double getSizeWeightScale() {
+		return sizeWeightScale;
+	}
+
+	/**
+	 * Resizes every current node from {@link #defaultNodeWidth}/{@link
+	 * #defaultNodeHeight}, blended by {@link #sizeWeightOf}'s value for that
+	 * node (normalized against the current node set's own min/max) and {@link
+	 * #sizeWeightScale} -- same normalize-then-blend formula as {@code
+	 * BinGraphCanvas#refreshBinShapes}: {@code v = 1 - scale*0.5 +
+	 * normalized*scale}, so sizes spread symmetrically around the default
+	 * rather than only shrinking or only growing. A no-op (leaves whatever
+	 * shape each node already has) while {@link #sizeWeightOf} is null or
+	 * {@link #sizeWeightScale} is not positive -- today's plain, unweighted
+	 * behavior.
+	 */
+	private void refreshNodeSizes() {
+		if (sizeWeightOf == null || !(sizeWeightScale > 0))
+			return;
+
+		List<T> nodes = getNodes();
+		if (nodes.isEmpty())
+			return;
+
+		double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
+		for (T node : nodes) {
+			double weight = sizeWeightOf.applyAsDouble(node);
+			min = Math.min(min, weight);
+			max = Math.max(max, weight);
+		}
+
+		double scale = Math.min(1.0, sizeWeightScale) * 1.5;
+		for (T node : nodes) {
+			double weight = sizeWeightOf.applyAsDouble(node);
+			double normalized = max > min ? (weight - min) / (max - min) : 0.5;
+			double v = 1.0 - scale * 0.5 + normalized * scale;
+			setShape(node, new Rectangle2D.Double(0, 0, defaultNodeWidth * v, defaultNodeHeight * v));
+		}
+	}
+
 	/** Lets another view react to every layout tick (e.g. to stay in sync with live, animating positions). */
 	public void addLayouterListener(LayouterListener layouterListener) {
 		layouter.addLayouterListener(layouterListener);
@@ -393,6 +472,10 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		}
 
 		pairwiseRepulsionForce.precomputeNeighborDensity(getLayoutObjects());
+		// the new node otherwise keeps whatever size createNode() gave it (the
+		// plain default, unweighted) until something else happens to refresh
+		// sizes -- only actually does anything while weighted sizing is engaged
+		refreshNodeSizes();
 		repaint();
 	}
 
@@ -413,6 +496,9 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 			row.remove(id);
 
 		pairwiseRepulsionForce.precomputeNeighborDensity(getLayoutObjects());
+		// the remaining nodes' min/max weight normalization may have shifted now
+		// that this node is gone -- same guard as addNode's own call
+		refreshNodeSizes();
 		repaint();
 	}
 
@@ -661,6 +747,14 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		drawEdges(g2);
 		paintPainters(g2);
 		paintAdditional(g2);
+		// javagl's own LayoutPanel.paintComponent would have called this as part
+		// of its own paint flow; this class's paintComponent never calls
+		// super.paintComponent(g2) (see the comment above), so without this
+		// explicit call isShowForces()/setShowForces(true) toggled the flag but
+		// nothing ever actually drew the force arrows -- the checkbox silently
+		// did nothing, not "drew them somewhere invisible"
+		if (isShowForces())
+			paintForces(g2);
 
 		g2.setTransform(original);
 		if (rectangleSelectionEnabled)
