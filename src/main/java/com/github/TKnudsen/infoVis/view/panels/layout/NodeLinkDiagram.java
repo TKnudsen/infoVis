@@ -18,6 +18,12 @@ import java.awt.geom.RectangularShape;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import javax.swing.SwingWorker;
+import javax.swing.Timer;
+import com.github.TKnudsen.graphLayouts.quality.GraphLayoutQualityTools;
+import com.github.TKnudsen.graphLayouts.quality.GraphLayoutQualityTools.EdgeLengths;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -92,7 +98,7 @@ import de.javagl.selection.SelectionModel;
  * </p>
  *
  * @param <T> the node type
- * @version 1.0
+ * @version 1.10
  * @since 2026
  */
 public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSelection<T>, IRectangleSelection<T>,
@@ -156,6 +162,19 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	/** @see #setEdgeHighlightDeemphasis(double) */
 	private double edgeHighlightDeemphasis = 0.15;
 	private EdgeDrawer<T> edgeDrawer = new CurvedArrowEdgeDrawer<>();
+	private static final String[] QUALITY_CRITERIA = { "\u2191 Nodes", "\u2191 Edges", "\u2193 Node overlaps",
+			"\u2193 Edge crossings (straight)", "\u2191 Distance preservation (r)", "\u2193 Target deviation (world units)",
+			"\u2193 Node movement (world units/s)" };
+	private static final String QUALITY_PENDING_TEXT = qualityReadout("NA", "NA", "NA", "NA", "NA", "NA", "NA");
+	private String qualityAssessmentText;
+	private boolean qualityAssessmentEnabled;
+	private int qualityRevision;
+	private SwingWorker<String, Void> qualityWorker;
+	private boolean forceQualityRefreshQueued;
+	private boolean forceQualityRefreshPending;
+	private final Timer qualityTimer = new Timer(1000, event -> assessCurrentDiagram());
+	private Map<Long, Point2D> previousQualityPositions = Map.of();
+	private long previousQualitySample;
 
 	// ==================== VIEW TRANSFORM (pan/zoom) ====================
 
@@ -241,6 +260,9 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 
 		// setLayouterData (inherited from javagl's LayoutPanel) stores the step's
 		// AspectData for paintForces() and already calls repaint() itself
+		for (Aspect aspect : getAspects())
+			aspect.addListener(changed -> requestForceQualityRefresh());
+
 		this.layouter.addLayouterListener(this::setLayouterData);
 
 		LayouterTask layouterTask = new LayouterTask(layouter, this::repaint);
@@ -461,6 +483,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	 * simulation like every node added at construction time.
 	 */
 	public void addNode(T node) {
+		invalidateQualityAssessment();
 		if (nodeIds.containsKey(node))
 			return;
 
@@ -492,6 +515,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	 * A no-op if {@code node} is not part of this diagram.
 	 */
 	public void removeNode(T node) {
+		invalidateQualityAssessment();
 		Long id = nodeIds.remove(node);
 		if (id == null)
 			return;
@@ -542,6 +566,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	 * this diagram.
 	 */
 	public void setShape(T node, java.awt.Shape shape) {
+		invalidateQualityAssessment();
 		PainterLayoutObject layoutObject = layoutObjectOf(node);
 		if (layoutObject == null)
 			return;
@@ -582,6 +607,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 
 	/** Re-reads every node's target position (e.g. after the underlying projection changed) and nudges the simulation. */
 	public void refreshPositions() {
+		invalidateQualityAssessment();
 		refreshTargetPositions();
 		repaint();
 	}
@@ -612,6 +638,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	}
 
 	private void setWorldSizeInternal(double worldWidth, double worldHeight) {
+		invalidateQualityAssessment();
 		this.worldWidth = worldWidth;
 		this.worldHeight = worldHeight;
 		refreshTargetPositions();
@@ -667,15 +694,15 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	 * Edge weights are cached per ordered pair rather than re-queried from
 	 * {@code edgeWeightFunction} on every repaint -- needed once that function is
 	 * backed by anything non-trivial (e.g. a real state-transition count over a
-	 * large dataset, not a cheap lookup), the same recompute-avoidance the legacy
-	 * the application backend already relied on for its own cluster-transition
-	 * counts. Call {@link #invalidateEdgeWeights()} once the underlying data a
-	 * caller's {@code edgeWeightFunction} reads has actually changed.
+	 * large dataset, not a cheap lookup). Call {@link #invalidateEdgeWeights()}
+	 * once the underlying data a caller's {@code edgeWeightFunction} reads has
+	 * actually changed.
 	 */
 	private final Map<Long, Map<Long, Double>> edgeWeightCache = new java.util.HashMap<>();
 
 	/** Clears the edge-weight cache (e.g. after the data backing {@code edgeWeightFunction} changed) and repaints. */
 	public void invalidateEdgeWeights() {
+		invalidateQualityAssessment();
 		edgeWeightCache.clear();
 		rebuildEdgeAttractionForce();
 		repaint();
@@ -805,6 +832,234 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		g2.setTransform(original);
 		if (rectangleSelectionEnabled)
 			selectionHandler.draw(g2);
+		paintQualityAssessment(g2);
+	}
+
+	/**
+	 * Enables a live readout of displayed node geometry. Call on the EDT.
+	 * Positions, bounds, targets and cached edges are sampled once per second;
+	 * expensive measurements run in the background, with one task at a time.
+	 * Force-parameter changes also request an immediate refresh; changes arriving
+	 * during a measurement are coalesced into one follow-up measurement.
+	 * Hidden/detached diagrams do not sample. Crossings use straight segments;
+	 * distances use undirected hop counts and world units, independent of zoom.
+	 */
+	public void setQualityAssessmentEnabled(boolean enabled) {
+		qualityAssessmentEnabled = enabled;
+		invalidateQualityAssessment();
+		if (qualityWorker != null) { qualityWorker.cancel(true); qualityWorker = null; }
+		if (enabled) {
+			if (isDisplayable()) { qualityTimer.start(); assessCurrentDiagram(); }
+		} else {
+			qualityTimer.stop();
+			setQualityAssessmentText(null);
+		}
+	}
+
+	/**
+	 * Whether live quality sampling is enabled.
+	 */
+	public boolean isQualityAssessmentEnabled() {
+		return qualityAssessmentEnabled;
+	}
+
+	private void invalidateQualityAssessment() {
+		qualityRevision++;
+		forceQualityRefreshPending = false;
+		previousQualityPositions = Map.of();
+		previousQualitySample = 0;
+		if (qualityAssessmentEnabled) setQualityAssessmentText(QUALITY_PENDING_TEXT);
+	}
+
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		if (qualityAssessmentEnabled) qualityTimer.start();
+	}
+
+	@Override
+	public void removeNotify() {
+		qualityTimer.stop();
+		invalidateQualityAssessment();
+		if (qualityWorker != null) { qualityWorker.cancel(true); qualityWorker = null; }
+		super.removeNotify();
+	}
+
+	private void requestForceQualityRefresh() {
+		if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+			javax.swing.SwingUtilities.invokeLater(this::requestForceQualityRefresh);
+			return;
+		}
+		if (!qualityAssessmentEnabled) return;
+		forceQualityRefreshPending = true;
+		if (forceQualityRefreshQueued) return;
+		forceQualityRefreshQueued = true;
+		javax.swing.SwingUtilities.invokeLater(() -> {
+			forceQualityRefreshQueued = false;
+			assessCurrentDiagram();
+		});
+	}
+
+	private void assessCurrentDiagram() {
+		if (!qualityAssessmentEnabled || !isShowing() || qualityWorker != null) return;
+		forceQualityRefreshPending = false;
+		int capturedRevision = qualityRevision;
+		Map<String, Map<String, Double>> graph = new LinkedHashMap<>();
+		Map<String, Double[]> positions = new LinkedHashMap<>();
+		Map<Long, Point2D> sampledPositions = new LinkedHashMap<>();
+		List<Rectangle2D> bounds = new ArrayList<>();
+		double deviation = 0, movement = 0;
+		int targets = 0, previous = 0;
+		long sampledAt = System.nanoTime();
+		for (var entry : nodeIds.entrySet()) {
+			var object = getLayoutObject(entry.getValue());
+			Point2D point = object == null ? null : object.getPosition();
+			Rectangle2D rectangle = object == null ? null : object.getRectangle();
+			if (point == null || rectangle == null || !Double.isFinite(point.getX()) || !Double.isFinite(point.getY())) {
+				setQualityAssessmentText(QUALITY_PENDING_TEXT);
+				return;
+			}
+			Point2D copy = new Point2D.Double(point.getX(), point.getY());
+			String name = entry.getValue().toString();
+			graph.put(name, new LinkedHashMap<>());
+			positions.put(name, new Double[] {copy.getX(), copy.getY()});
+			bounds.add((Rectangle2D) rectangle.clone());
+			sampledPositions.put(entry.getValue(), copy);
+			Point2D target = targetPositionProvider.apply(entry.getKey());
+			if (target != null && Double.isFinite(target.getX()) && Double.isFinite(target.getY())) {
+				deviation += copy.distance(target.getX() * worldWidth, target.getY() * worldHeight);
+				targets++;
+			}
+			Point2D old = previousQualityPositions.get(entry.getValue());
+			if (old != null) { movement += copy.distance(old); previous++; }
+		}
+		for (var a : nodeIds.entrySet()) for (var b : nodeIds.entrySet()) {
+			if (a.getValue().equals(b.getValue()) || edgeWeightFunction == null) continue;
+			double weight = getEdgeWeight(a.getKey(), a.getValue(), b.getKey(), b.getValue());
+			if (Double.isFinite(weight) && weight > 0) {
+				graph.get(a.getValue().toString()).put(b.getValue().toString(), 1.0);
+				graph.get(b.getValue().toString()).put(a.getValue().toString(), 1.0);
+			}
+		}
+		double elapsed = (sampledAt - previousQualitySample) / 1e9;
+		QualitySnapshot snapshot = new QualitySnapshot(graph, positions, bounds,
+				targets == 0 ? Double.NaN : deviation / targets,
+				previousQualitySample == 0 || previous == 0 || elapsed <= 0 ? Double.NaN : movement / previous / elapsed);
+		previousQualityPositions = sampledPositions;
+		previousQualitySample = sampledAt;
+		qualityWorker = new SwingWorker<>() {
+			@Override
+			protected String doInBackground() { return measureQuality(snapshot); }
+
+			@Override
+			protected void done() {
+				if (qualityWorker != this) return;
+				qualityWorker = null;
+				if (isCancelled() || !qualityAssessmentEnabled || capturedRevision != qualityRevision) {
+					if (forceQualityRefreshPending) requestForceQualityRefresh();
+					return;
+				}
+				try { setQualityAssessmentText(get()); }
+				catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
+				catch (java.util.concurrent.ExecutionException exception) {
+					setQualityAssessmentText(QUALITY_PENDING_TEXT);
+					java.util.logging.Logger.getLogger(NodeLinkDiagram.class.getName()).log(
+							java.util.logging.Level.WARNING, "Could not assess current diagram", exception.getCause());
+				} finally {
+					if (forceQualityRefreshPending) requestForceQualityRefresh();
+				}
+			}
+		};
+		qualityWorker.execute();
+	}
+
+	static record QualitySnapshot(Map<String, Map<String, Double>> graph, Map<String, Double[]> positions,
+			List<Rectangle2D> bounds, double targetDeviation, double movement) { }
+
+	static String measureQuality(QualitySnapshot snapshot) {
+		var quality = GraphLayoutQualityTools.assess(snapshot.graph(), snapshot.positions(), EdgeLengths.UNWEIGHTED);
+		long overlaps = 0;
+		for (int i = 0; i < snapshot.bounds().size(); i++) {
+			if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+			for (int j = i + 1; j < snapshot.bounds().size(); j++)
+				if (snapshot.bounds().get(i).intersects(snapshot.bounds().get(j))) overlaps++;
+		}
+		int edges = snapshot.graph().values().stream().mapToInt(Map::size).sum() / 2;
+		return qualityReadout(Integer.toString(snapshot.positions().size()), Integer.toString(edges),
+				Long.toString(overlaps), Long.toString(quality.crossings()),
+				qualityValue(quality.graphDistanceCorrelation(), 3), qualityValue(snapshot.targetDeviation(), 1),
+				qualityValue(snapshot.movement(), 1));
+	}
+
+	private static String qualityReadout(String... values) {
+		StringBuilder text = new StringBuilder("Graph layout quality");
+		for (int i = 0; i < QUALITY_CRITERIA.length; i++)
+			text.append('\n').append(QUALITY_CRITERIA[i]).append(": ").append(values[i]);
+		return text.toString();
+	}
+
+	private static String qualityValue(double value, int decimals) {
+		return Double.isFinite(value) ? String.format(Locale.ROOT, "%." + decimals + "f", value).trim() : "NA";
+	}
+
+	/**
+	 * Sets a multiline quality readout in the upper-right corner, in screen
+	 * space. Null or empty text hides it. The caller computes the metrics and
+	 * updates this text on the EDT; painting performs no quality calculations.
+	 * The first line is a heading. Remaining colon-separated lines form two
+	 * columns: right-aligned values followed by left-aligned criteria. Units
+	 * belong to the criterion text, leaving values purely numeric or NA.
+	 */
+	public void setQualityAssessmentText(String text) {
+		qualityAssessmentText = text;
+		repaint();
+	}
+
+	/**
+	 * Returns the current quality readout, or null when none has been supplied.
+	 */
+	public String getQualityAssessmentText() {
+		return qualityAssessmentText;
+	}
+
+	private void paintQualityAssessment(Graphics2D graphics) {
+		if (qualityAssessmentText == null || qualityAssessmentText.isEmpty()) return;
+		Graphics2D g2 = (Graphics2D) graphics.create();
+		try {
+			var baseFont = currentTheme.getBaseFont();
+			var font = baseFont.deriveFont(Math.max(9f, baseFont.getSize2D() - 2f));
+			g2.setFont(font);
+			var metrics = g2.getFontMetrics();
+			String[] lines = qualityAssessmentText.split("\\n");
+			String[][] rows = new String[Math.max(0, lines.length - 1)][2];
+			int labelWidth = 0, valueWidth = metrics.stringWidth("-00000.000");
+			for (int i = 1; i < lines.length; i++) {
+				int separator = lines[i].indexOf(':');
+				rows[i - 1][0] = separator < 0 ? lines[i] : lines[i].substring(0, separator).trim();
+				rows[i - 1][1] = separator < 0 ? "" : lines[i].substring(separator + 1).trim();
+				labelWidth = Math.max(labelWidth, metrics.stringWidth(rows[i - 1][0]));
+				valueWidth = Math.max(valueWidth, metrics.stringWidth(rows[i - 1][1]));
+			}
+			var headingFont = font.deriveFont(java.awt.Font.BOLD);
+			int padding = 0, gap = 14, rowHeight = metrics.getHeight() + 3;
+			labelWidth = Math.max(labelWidth, g2.getFontMetrics(headingFont).stringWidth(lines[0]));
+			String legend = "\u2191 higher / \u2193 lower";
+			labelWidth = Math.max(labelWidth, metrics.stringWidth(legend));
+			int width = labelWidth + gap + valueWidth;
+			int x = Math.max(0, getWidth() - width), y = 0;
+			g2.setColor(currentTheme.getFontColor());
+			g2.setFont(headingFont);
+			g2.drawString(lines[0], x + padding + valueWidth + gap, y + padding + metrics.getAscent());
+			g2.setFont(font);
+			g2.drawString(legend, x + padding + valueWidth + gap,
+					y + padding + metrics.getHeight() + 2 + metrics.getAscent());
+			int valueRight = x + padding + valueWidth;
+			for (int i = 0; i < rows.length; i++) {
+				int baseline = y + padding + 2 * metrics.getHeight() + 6 + metrics.getAscent() + i * rowHeight;
+				g2.drawString(rows[i][1], valueRight - metrics.stringWidth(rows[i][1]), baseline);
+				g2.drawString(rows[i][0], valueRight + gap, baseline);
+			}
+		} finally { g2.dispose(); }
 	}
 
 	/**
@@ -998,6 +1253,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	// ==================== CLEANUP ====================
 
 	public void dispose() {
+		setQualityAssessmentEnabled(false);
 		stop();
 		if (themeSubscription != null)
 			themeSubscription.close();
