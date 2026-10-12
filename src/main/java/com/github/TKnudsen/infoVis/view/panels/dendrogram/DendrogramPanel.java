@@ -291,7 +291,7 @@ public class DendrogramPanel<T> extends InfoVisChartPanel {
 			@Override
 			public void mouseWheelMoved(MouseWheelEvent e) {
 				int maxNodesToDraw = dendrogramPainter.getMaxNodesToDraw();
-				dendrogramPainter.setMaxNodesToDraw(e.getWheelRotation() < 0 ? maxNodesToDraw + 5
+				dendrogramPainter.setMaxNodesToDraw(e.getWheelRotation() > 0 ? maxNodesToDraw + 5
 						: Math.max(1, maxNodesToDraw - 5));
 				repaint();
 			}
