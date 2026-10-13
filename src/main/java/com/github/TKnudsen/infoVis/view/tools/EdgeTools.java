@@ -2,8 +2,8 @@ package com.github.TKnudsen.infoVis.view.tools;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.Rectangle2D;
 import java.awt.geom.QuadCurve2D;
+import java.awt.geom.Rectangle2D;
 import java.util.logging.Logger;
 
 /**

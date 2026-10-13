@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Set;
 
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
-
 import de.javagl.layoutanalyzer.Layout;
 import de.javagl.layoutanalyzer.objects.LayoutObject;
 import de.javagl.layoutanalyzer.ui.LayoutPanel;

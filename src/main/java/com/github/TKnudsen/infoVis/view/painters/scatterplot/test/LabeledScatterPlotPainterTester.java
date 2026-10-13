@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Random;
 
 import com.github.TKnudsen.infoVis.view.frames.SVGFrameTools;
-import com.github.TKnudsen.infoVis.view.tools.ColorTools;
 import com.github.TKnudsen.infoVis.view.painters.scatterplot.LabeledScatterplotPainter;
+import com.github.TKnudsen.infoVis.view.tools.ColorTools;
 
 /**
  * <p>

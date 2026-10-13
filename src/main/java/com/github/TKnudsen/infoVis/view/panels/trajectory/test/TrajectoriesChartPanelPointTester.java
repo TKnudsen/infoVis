@@ -10,11 +10,11 @@ import java.util.Map;
 import java.util.Random;
 import java.util.function.Function;
 
-import com.github.TKnudsen.infoVis.view.panels.trajectory.TrajectoriesChartPanel;
-import com.github.TKnudsen.infoVis.view.panels.trajectory.TrajectoriesChartPanels;
 import com.github.TKnudsen.infoVis.view.frames.SVGFrameTools;
 import com.github.TKnudsen.infoVis.view.interaction.handlers.SelectionHandler;
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
+import com.github.TKnudsen.infoVis.view.panels.trajectory.TrajectoriesChartPanel;
+import com.github.TKnudsen.infoVis.view.panels.trajectory.TrajectoriesChartPanels;
 import com.github.TKnudsen.infoVis.view.tools.ColorTools;
 import com.github.TKnudsen.infoVis.view.visualChannels.size.impl.SizeEncodingWithVariationFunction;
 

@@ -6,8 +6,8 @@ import java.awt.GridLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 
-import com.github.TKnudsen.infoVis.view.ui.NimbusUITools;
 import com.github.TKnudsen.infoVis.view.frames.SVGFrameTools;
+import com.github.TKnudsen.infoVis.view.ui.NimbusUITools;
 
 /**
  * <p>

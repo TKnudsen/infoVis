@@ -5,8 +5,8 @@ import java.util.List;
 import com.github.TKnudsen.ComplexDataObject.data.complexDataObject.ComplexDataContainer;
 import com.github.TKnudsen.ComplexDataObject.data.complexDataObject.ComplexDataObject;
 import com.github.TKnudsen.ComplexDataObject.data.dataFactory.DataSets;
-import com.github.TKnudsen.infoVis.view.views.AttributeDistributionsView;
 import com.github.TKnudsen.infoVis.view.frames.SVGFrameTools;
+import com.github.TKnudsen.infoVis.view.views.AttributeDistributionsView;
 
 import de.javagl.selection.SelectionEvent;
 import de.javagl.selection.SelectionListener;

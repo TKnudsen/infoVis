@@ -20,7 +20,6 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
 import com.github.TKnudsen.infoVis.view.frames.SVGFrameTools;
-import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
 import com.github.TKnudsen.infoVis.view.painters.boxplot.BoxPlotHorizontalPainter;
 import com.github.TKnudsen.infoVis.view.painters.boxplot.BoxPlotVerticalPainter;
 import com.github.TKnudsen.infoVis.view.painters.boxplot.RadialBoxplotPainter;

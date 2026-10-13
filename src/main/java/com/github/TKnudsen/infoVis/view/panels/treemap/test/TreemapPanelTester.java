@@ -1,4 +1,4 @@
-package com.github.TKnudsen.infoVis.view.panels.treemap;
+package com.github.TKnudsen.infoVis.view.panels.treemap.test;
 
 import java.awt.Color;
 import java.util.List;
@@ -8,6 +8,7 @@ import com.github.TKnudsen.infoVis.view.frames.SVGFrameTools;
 import com.github.TKnudsen.infoVis.view.painters.treemap.TreemapMetric;
 import com.github.TKnudsen.infoVis.view.painters.treemap.TreemapNode;
 import com.github.TKnudsen.infoVis.view.painters.treemap.TreemapValues;
+import com.github.TKnudsen.infoVis.view.panels.treemap.TreemapPanel;
 
 import de.javagl.selection.LoggingSelectionListener;
 
@@ -16,8 +17,8 @@ import de.javagl.selection.LoggingSelectionListener;
  * TreemapPanelTester
  *
  * Builds a small synthetic folder/file-like hierarchy (no real filesystem
- * access -- {@code T} is just {@code String} here) and drops a {@link
- * TreemapPanel} showing it, to manually exercise layout, selection
+ * access -- {@code T} is just {@code String} here) and drops a
+ * {@link TreemapPanel} showing it, to manually exercise layout, selection
  * (click/rectangle), and double-click drill-down.
  * </p>
  *
