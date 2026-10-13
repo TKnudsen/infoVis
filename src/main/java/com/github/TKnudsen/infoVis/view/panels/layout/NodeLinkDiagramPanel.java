@@ -36,7 +36,7 @@ import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationThemeUtils;
  * </p>
  *
  * @param <T> the diagram's node type
- * @version 1.0
+ * @version 1.04
  * @since 2026
  */
 public class NodeLinkDiagramPanel<T> extends JPanel implements VisualizationThemeHandler {
@@ -62,7 +62,7 @@ public class NodeLinkDiagramPanel<T> extends JPanel implements VisualizationThem
 
 		this.themeManager = VisualizationThemeManager.getInstance();
 		this.currentTheme = themeManager.getTheme();
-		this.themeSubscription = themeManager.registerThemeHandler(this);
+		this.themeSubscription = themeManager.addThemeChangeListener(this::handleThemeChange);
 
 		initialize();
 
@@ -151,6 +151,17 @@ public class NodeLinkDiagramPanel<T> extends JPanel implements VisualizationThem
 		panel.add(pauseButton);
 		panel.add(steeringPanel.getExtendButton());
 		panel.add(showForcesCheckBox);
+
+		JCheckBox qualityCheckBox = new JCheckBox("Quality assessment", diagram.isQualityAssessmentEnabled());
+		qualityCheckBox.setToolTipText("<html>Nodes and edges are descriptive counts; their arrows align the display, not a quality verdict.<br>"
+				+ "Overlaps: intersecting node bounds. Crossings: straight centre lines.<br>"
+				+ "Topology preservation: correlation between graph-hop and displayed distances (higher is better).<br>"
+				+ "Target deviation: lower means closer to requested positions; deviation may help remove overlaps.<br>"
+				+ "Movement: lower means nearer to settling; movement is expected during interaction.<br>"
+				+ "These indicate separate goals, not an overall quality score. Distances use world units; NA means unavailable or undefined.</html>");
+		qualityCheckBox.addActionListener(event -> diagram.setQualityAssessmentEnabled(qualityCheckBox.isSelected()));
+		panel.add(qualityCheckBox);
+
 
 		return panel;
 	}

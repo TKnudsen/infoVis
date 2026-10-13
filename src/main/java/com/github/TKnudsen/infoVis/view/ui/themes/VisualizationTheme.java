@@ -20,7 +20,7 @@ import com.github.TKnudsen.infoVis.view.painters.texture.HatchingUtils;
  * <b>Thread Safety:</b> Fully immutable and thread-safe.
  * </p>
  *
- * @version 1.02 (Enhanced Hatching)
+ * @version 1.03
  */
 public final class VisualizationTheme {
 
@@ -462,6 +462,20 @@ public final class VisualizationTheme {
 
 	public Color getFontColor() {
 		return tokens.fontColor();
+	}
+
+	/**
+	 * Colour for auxiliary text, blending 75 percent font colour with 25 percent
+	 * background colour. It follows the theme while remaining less prominent
+	 * than primary text. The font colour's alpha is preserved.
+	 *
+	 * @return the theme-derived secondary text colour
+	 */
+	public Color getSecondaryFontColor() {
+		Color font = getFontColor(), background = getBackgroundColor();
+		return new Color((3 * font.getRed() + background.getRed()) / 4,
+				(3 * font.getGreen() + background.getGreen()) / 4,
+				(3 * font.getBlue() + background.getBlue()) / 4, font.getAlpha());
 	}
 
 	public Color getNeutralColor() {
