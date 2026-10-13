@@ -74,7 +74,7 @@ import com.github.TKnudsen.infoVis.view.ui.NimbusUITools;
  * frame.addComponentListener(tm.createAdaptiveResizeListener(frame, 120));
  * </pre>
  *
- * @version 1.0
+ * @version 1.01
  * @since 2026
  */
 public final class VisualizationThemeManager {
@@ -141,7 +141,7 @@ public final class VisualizationThemeManager {
 			}
 		},
 
-		/** Classic white theme */
+		/** Classic white palette with Java's cross-platform look and feel. */
 		CLASSIC {
 			@Override
 			public VisualizationTheme createTheme() {
@@ -175,6 +175,9 @@ public final class VisualizationThemeManager {
 
 	// Configuration
 	private volatile boolean nimbusScalingEnabled = true;
+
+	// Palette changes retain this choice; only preset selection changes it.
+	private String lookAndFeelClass = javax.swing.plaf.nimbus.NimbusLookAndFeel.class.getName();
 
 	// Adaptive sizing state
 	private volatile long lastAdaptiveSizingTime = 0;
@@ -257,7 +260,8 @@ public final class VisualizationThemeManager {
 	 * </p>
 	 * 
 	 * <p>
-	 * <b>NimbusUITools:</b> If enabled, automatically syncs scale factor.
+	 * <b>Swing:</b> Synchronizes the active look and feel and palette before
+	 * notifying views. Optional NimbusUITools scaling controls font synchronization.
 	 * </p>
 	 * 
 	 * @param theme New theme
@@ -277,10 +281,14 @@ public final class VisualizationThemeManager {
 	 * Internal theme setting (must be called on EDT).
 	 */
 	private void setThemeOnEDT(VisualizationTheme theme) {
+		setThemeOnEDT(theme, false);
+	}
+
+	private void setThemeOnEDT(VisualizationTheme theme, boolean forceSwingRefresh) {
 		VisualizationTheme oldTheme = this.currentTheme;
 
 		// Suppress redundant updates
-		if (oldTheme.equals(theme)) {
+		if (oldTheme.equals(theme) && !forceSwingRefresh) {
 			LOGGER.fine("Theme unchanged, skipping update");
 			return;
 		}
@@ -289,17 +297,18 @@ public final class VisualizationThemeManager {
 
 		LOGGER.info(String.format("Theme changed: %s -> %s", oldTheme, theme));
 
-		// Sync with NimbusUITools if enabled
-		if (nimbusScalingEnabled) {
-			syncWithNimbusUITools(theme);
-		}
+		SwingThemeSupport.apply(theme, lookAndFeelClass, nimbusScalingEnabled);
+		if (nimbusScalingEnabled)
+			NimbusUITools.synchronizeScaleFactor(theme.getBaseFontSize() / NIMBUS_DEFAULT_FONT_SIZE);
 
 		// Notify all listeners
 		notifyListeners(oldTheme, theme);
 	}
 
 	/**
-	 * Sets a predefined theme using the preset enum.
+	 * Sets a predefined theme using the preset enum. Classic activates Java's
+	 * cross-platform look and feel; the other presets activate Nimbus. Both Swing
+	 * defaults and existing windows are refreshed before theme listeners run.
 	 * 
 	 * <p>
 	 * <b>Examples:</b>
@@ -320,15 +329,23 @@ public final class VisualizationThemeManager {
 	public void setThemePreset(ThemePreset preset, boolean preserveMetrics) {
 		Objects.requireNonNull(preset, "preset cannot be null");
 
-		VisualizationTheme newTheme = preset.createTheme();
-
-		if (preserveMetrics) {
-			// Preserve current dynamic metrics
-			newTheme = newTheme.withBaseFontSize(currentTheme.getBaseFontSize())
-					.withGlobalOffset(currentTheme.getGlobalOffset());
-		}
-
-		setTheme(newTheme);
+		Runnable apply = () -> {
+			VisualizationTheme newTheme = preset.createTheme();
+			if (preserveMetrics)
+				newTheme = newTheme.withBaseFontSize(currentTheme.getBaseFontSize())
+						.withGlobalOffset(currentTheme.getGlobalOffset());
+			String requested = preset == ThemePreset.CLASSIC
+					? javax.swing.UIManager.getCrossPlatformLookAndFeelClassName()
+					: javax.swing.plaf.nimbus.NimbusLookAndFeel.class.getName();
+			boolean changed = !requested.equals(lookAndFeelClass)
+					|| !requested.equals(javax.swing.UIManager.getLookAndFeel().getClass().getName());
+			lookAndFeelClass = requested;
+			setThemeOnEDT(newTheme, changed);
+		};
+		if (SwingUtilities.isEventDispatchThread())
+			apply.run();
+		else
+			SwingUtilities.invokeLater(apply);
 	}
 
 	/**
@@ -553,20 +570,26 @@ public final class VisualizationThemeManager {
 	 * </p>
 	 */
 	private void syncWithNimbusUITools(VisualizationTheme theme) {
-		try {
-			double currentFontSize = theme.getBaseFontSize();
-			double scaleFactor = currentFontSize / NIMBUS_DEFAULT_FONT_SIZE;
+		Runnable apply = () -> {
+			SwingThemeSupport.apply(theme, lookAndFeelClass, nimbusScalingEnabled);
+			NimbusUITools.synchronizeScaleFactor(theme.getBaseFontSize() / NIMBUS_DEFAULT_FONT_SIZE);
+		};
+		if (SwingUtilities.isEventDispatchThread()) apply.run();
+		else SwingUtilities.invokeLater(apply);
+	}
 
-			double currentNimbusScale = NimbusUITools.getScaleFactor();
-
-			if (Math.abs(scaleFactor - currentNimbusScale) > 0.01) {
-				LOGGER.fine(
-						String.format("Syncing NimbusUITools scale: %.2f -> %.2f", currentNimbusScale, scaleFactor));
-				NimbusUITools.setScaleFactor(scaleFactor);
-			}
-		} catch (Exception e) {
-			LOGGER.log(Level.WARNING, "Failed to sync with NimbusUITools", e);
-		}
+	/**
+	 * Activates Nimbus with the current visualization palette. Used by
+	 * {@link NimbusUITools#switchToNimbus()}; preserves current metrics and
+	 * notifies existing views after refreshing Swing delegates.
+	 */
+	public void activateNimbusLookAndFeel() {
+		Runnable apply = () -> {
+			lookAndFeelClass = javax.swing.plaf.nimbus.NimbusLookAndFeel.class.getName();
+			setThemeOnEDT(currentTheme, true);
+		};
+		if (SwingUtilities.isEventDispatchThread()) apply.run();
+		else SwingUtilities.invokeLater(apply);
 	}
 
 	// ==================== LISTENER MANAGEMENT ====================
@@ -666,7 +689,7 @@ public final class VisualizationThemeManager {
 	 */
 	public void resetToDefault() {
 		LOGGER.info("Resetting to default theme");
-		setTheme(VisualizationThemes.fromNimbusUITools());
+		setThemePreset(ThemePreset.NIMBUS_UI_TOOLS, false);
 	}
 
 	/**

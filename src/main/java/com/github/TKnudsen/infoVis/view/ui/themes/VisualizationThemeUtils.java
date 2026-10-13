@@ -45,6 +45,8 @@ import javax.swing.border.LineBorder;
 import javax.swing.border.MatteBorder;
 import javax.swing.border.TitledBorder;
 import javax.swing.plaf.UIResource;
+import javax.swing.plaf.ColorUIResource;
+import javax.swing.plaf.FontUIResource;
 import javax.swing.table.JTableHeader;
 import javax.swing.text.JTextComponent;
 
@@ -77,7 +79,8 @@ import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
  * <ul>
  * <li><b>Conservative (default):</b> Only themes components with UIResource
  * properties or null values. Respects opaque flag. Preserves custom
- * styling.</li>
+ * styling. Assigned Swing colors and fonts remain UIResource defaults so
+ * later look-and-feel changes can replace them.</li>
  * <li><b>Aggressive:</b> Themes all components regardless of current values.
  * Use for third-party components or complete theme enforcement.</li>
  * </ul>
@@ -107,7 +110,7 @@ import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
  * <li>Use aggressive mode sparingly, only for third-party components</li>
  * </ul>
  *
- * @version 1.02
+ * @version 1.03
  * @since 2026
  */
 public final class VisualizationThemeUtils {
@@ -588,19 +591,19 @@ public final class VisualizationThemeUtils {
 	private static void applyBasicTheme(Component c, VisualizationTheme theme, boolean aggressive) {
 		// Font first (affects rendering of other properties)
 		if (shouldOverrideFont(c, aggressive)) {
-			c.setFont(theme.getBaseFont());
+			c.setFont(new FontUIResource(theme.getBaseFont()));
 		}
 
 		// Foreground second
 		if (shouldOverrideForeground(c, aggressive)) {
-			c.setForeground(theme.getFontColor());
+			c.setForeground(new ColorUIResource(theme.getFontColor()));
 		}
 
 		// Background last (with opaque check in conservative mode)
 		if (shouldOverrideBackground(c, aggressive)) {
 			// Conservative: avoid forcing backgrounds on non-opaque components
 			if (aggressive || !(c instanceof JComponent) || ((JComponent) c).isOpaque()) {
-				c.setBackground(theme.getBackgroundColor());
+				c.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 			}
 		}
 	}
@@ -834,13 +837,13 @@ public final class VisualizationThemeUtils {
 	 */
 	private static void adoptTextComponent(JTextComponent tc, VisualizationTheme theme, boolean aggressive) {
 		if (shouldOverrideForeground(tc, aggressive)) {
-			tc.setCaretColor(theme.getFontColor());
+			tc.setCaretColor(new ColorUIResource(theme.getFontColor()));
 		}
 
 		// JTextComponent uses different method names
 		if (aggressive) {
-			tc.setSelectionColor(theme.getHighlightColor()); // Background of selection
-			tc.setSelectedTextColor(theme.getBackgroundColor()); // Foreground of selection
+			tc.setSelectionColor(new ColorUIResource(theme.getHighlightColor())); // Background of selection
+			tc.setSelectedTextColor(new ColorUIResource(theme.getBackgroundColor())); // Foreground of selection
 		}
 	}
 
@@ -861,13 +864,13 @@ public final class VisualizationThemeUtils {
 		// Viewport
 		JViewport vp = sp.getViewport();
 		if (vp != null && shouldOverrideBackground(vp, aggressive)) {
-			vp.setBackground(theme.getBackgroundColor());
+			vp.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 
 		// Column header
 		JViewport header = sp.getColumnHeader();
 		if (header != null && shouldOverrideBackground(header, aggressive)) {
-			header.setBackground(theme.getBackgroundColor());
+			header.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 
 		// Corner component
@@ -908,12 +911,12 @@ public final class VisualizationThemeUtils {
 	 */
 	private static void adoptTable(JTable table, VisualizationTheme theme, boolean aggressive) {
 		// Grid color is safe even in conservative mode
-		table.setGridColor(theme.getBorderColor());
+		table.setGridColor(new ColorUIResource(theme.getBorderColor()));
 
 		// Selection colors (aggressive only)
 		if (aggressive) {
-			table.setSelectionBackground(theme.getHighlightColor());
-			table.setSelectionForeground(theme.getBackgroundColor());
+			table.setSelectionBackground(new ColorUIResource(theme.getHighlightColor()));
+			table.setSelectionForeground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 
 		// Table header
@@ -955,8 +958,8 @@ public final class VisualizationThemeUtils {
 	 */
 	private static void adoptList(JList<?> list, VisualizationTheme theme, boolean aggressive) {
 		if (aggressive) {
-			list.setSelectionBackground(theme.getHighlightColor());
-			list.setSelectionForeground(theme.getBackgroundColor());
+			list.setSelectionBackground(new ColorUIResource(theme.getHighlightColor()));
+			list.setSelectionForeground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 	}
 
@@ -965,9 +968,9 @@ public final class VisualizationThemeUtils {
 	 */
 	private static void adoptTabbedPane(JTabbedPane tabs, VisualizationTheme theme, boolean aggressive) {
 		if (aggressive) {
-			tabs.setBackground(theme.getBackgroundColor());
-			tabs.setForeground(theme.getFontColor());
-			tabs.setFont(theme.getBaseFont());
+			tabs.setBackground(new ColorUIResource(theme.getBackgroundColor()));
+			tabs.setForeground(new ColorUIResource(theme.getFontColor()));
+			tabs.setFont(new FontUIResource(theme.getBaseFont()));
 		}
 	}
 
@@ -976,7 +979,7 @@ public final class VisualizationThemeUtils {
 	 */
 	private static void adoptSplitPane(JSplitPane split, VisualizationTheme theme, boolean aggressive) {
 		if (aggressive) {
-			split.setBackground(theme.getBackgroundColor());
+			split.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 	}
 
@@ -986,13 +989,13 @@ public final class VisualizationThemeUtils {
 	private static void adoptToolBar(JToolBar toolBar, VisualizationTheme theme, boolean aggressive) {
 		// Toolbars often want background alignment
 		if (shouldOverrideBackground(toolBar, aggressive)) {
-			toolBar.setBackground(theme.getBackgroundColor());
+			toolBar.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 		if (shouldOverrideForeground(toolBar, aggressive)) {
-			toolBar.setForeground(theme.getFontColor());
+			toolBar.setForeground(new ColorUIResource(theme.getFontColor()));
 		}
 		if (shouldOverrideFont(toolBar, aggressive)) {
-			toolBar.setFont(theme.getBaseFont());
+			toolBar.setFont(new FontUIResource(theme.getBaseFont()));
 		}
 	}
 
@@ -1001,8 +1004,8 @@ public final class VisualizationThemeUtils {
 	 */
 	private static void adoptProgressBar(JProgressBar bar, VisualizationTheme theme, boolean aggressive) {
 		if (aggressive) {
-			bar.setForeground(theme.getHighlightColor());
-			bar.setBackground(theme.getBackgroundColor());
+			bar.setForeground(new ColorUIResource(theme.getHighlightColor()));
+			bar.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 	}
 
@@ -1023,13 +1026,13 @@ public final class VisualizationThemeUtils {
 	private static void adoptMenuBar(JMenuBar menuBar, VisualizationTheme theme, boolean aggressive) {
 		// Menu bar background and foreground
 		if (shouldOverrideBackground(menuBar, aggressive)) {
-			menuBar.setBackground(theme.getBackgroundColor());
+			menuBar.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 		if (shouldOverrideForeground(menuBar, aggressive)) {
-			menuBar.setForeground(theme.getFontColor());
+			menuBar.setForeground(new ColorUIResource(theme.getFontColor()));
 		}
 		if (shouldOverrideFont(menuBar, aggressive)) {
-			menuBar.setFont(theme.getBaseFont());
+			menuBar.setFont(new FontUIResource(theme.getBaseFont()));
 		}
 
 		// Border (aggressive mode or UIResource)
@@ -1062,19 +1065,19 @@ public final class VisualizationThemeUtils {
 	private static void adoptMenu(JMenu menu, VisualizationTheme theme, boolean aggressive) {
 		// Base properties
 		if (shouldOverrideBackground(menu, aggressive)) {
-			menu.setBackground(theme.getBackgroundColor());
+			menu.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 		if (shouldOverrideForeground(menu, aggressive)) {
-			menu.setForeground(theme.getFontColor());
+			menu.setForeground(new ColorUIResource(theme.getFontColor()));
 		}
 		if (shouldOverrideFont(menu, aggressive)) {
-			menu.setFont(theme.getBaseFont());
+			menu.setFont(new FontUIResource(theme.getBaseFont()));
 		}
 
 		// Selection colors (aggressive mode)
 		if (aggressive) {
-//			menu.setSelectionForeground(theme.getBackgroundColor());
-//			menu.setSelectionBackground(theme.getHighlightColor());
+//			menu.setSelectionForeground(new ColorUIResource(theme.getBackgroundColor()));
+//			menu.setSelectionBackground(new ColorUIResource(theme.getHighlightColor()));
 		}
 
 		// Disable roll-over effect border in aggressive mode for cleaner look
@@ -1102,23 +1105,23 @@ public final class VisualizationThemeUtils {
 	private static void adoptMenuItem(JMenuItem menuItem, VisualizationTheme theme, boolean aggressive) {
 		// Base properties
 		if (shouldOverrideBackground(menuItem, aggressive)) {
-			menuItem.setBackground(theme.getBackgroundColor());
+			menuItem.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 		if (shouldOverrideForeground(menuItem, aggressive)) {
-			menuItem.setForeground(theme.getFontColor());
+			menuItem.setForeground(new ColorUIResource(theme.getFontColor()));
 		}
 		if (shouldOverrideFont(menuItem, aggressive)) {
-			menuItem.setFont(theme.getBaseFont());
+			menuItem.setFont(new FontUIResource(theme.getBaseFont()));
 		}
 
 		// Selection colors (aggressive mode)
 		if (aggressive) {
-//			menuItem.setSelectionForeground(theme.getBackgroundColor());
-//			menuItem.setSelectionBackground(theme.getHighlightColor());
+//			menuItem.setSelectionForeground(new ColorUIResource(theme.getBackgroundColor()));
+//			menuItem.setSelectionBackground(new ColorUIResource(theme.getHighlightColor()));
 
 			// Accelerator text color (e.g., "Ctrl+S")
-//			menuItem.setAcceleratorForeground(theme.getFontColor());
-//			menuItem.setAcceleratorSelectionForeground(theme.getBackgroundColor());
+//			menuItem.setAcceleratorForeground(new ColorUIResource(theme.getFontColor()));
+//			menuItem.setAcceleratorSelectionForeground(new ColorUIResource(theme.getBackgroundColor()));
 
 			// Disable border for cleaner look
 			menuItem.setBorderPainted(false);
@@ -1140,17 +1143,17 @@ public final class VisualizationThemeUtils {
 	private static void adoptPopupMenu(JPopupMenu popup, VisualizationTheme theme, boolean aggressive) {
 		// Background
 		if (aggressive || shouldOverrideBackground(popup, aggressive)) {
-			popup.setBackground(theme.getBackgroundColor());
+			popup.setBackground(new ColorUIResource(theme.getBackgroundColor()));
 		}
 
 		// Foreground
 		if (shouldOverrideForeground(popup, aggressive)) {
-			popup.setForeground(theme.getFontColor());
+			popup.setForeground(new ColorUIResource(theme.getFontColor()));
 		}
 
 		// Font
 		if (shouldOverrideFont(popup, aggressive)) {
-			popup.setFont(theme.getBaseFont());
+			popup.setFont(new FontUIResource(theme.getBaseFont()));
 		}
 
 		// Border for visual separation

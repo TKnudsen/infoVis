@@ -12,7 +12,7 @@ import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationTheme.Builder;
  * {@link NimbusUITools}.
  * </p>
  *
- * @version 1.0
+ * @version 1.01
  */
 public class VisualizationThemes {
 
@@ -39,8 +39,15 @@ public class VisualizationThemes {
 				.highlightColor(new Color(100, 100, 100)).darkTheme(true).build(); // Hatching colors auto-generated
 	}
 
+	/**
+	 * Creates the original NimbusUITools dark palette, independently of the
+	 * currently installed Swing defaults. This also avoids circular initialization
+	 * when Nimbus is activated before the theme manager exists.
+	 *
+	 * @return the default dark visualization theme
+	 */
 	public static VisualizationTheme fromNimbusUITools() {
-		return new Builder(NimbusUITools.getBackgroundColor(), NimbusUITools.getBorderColor(),
-				NimbusUITools.getFonColor()).darkTheme(true).build(); // Hatching colors auto-generated
+		return new Builder(NimbusUITools.textFieldColor, NimbusUITools.borderColor,
+				NimbusUITools.standardFontColor).darkTheme(true).build();
 	}
 }

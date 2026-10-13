@@ -31,7 +31,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.PositionEncoding
  * Basic bar chart painter
  * </p>
  *
- * @version 2.11
+ * @version 2.12
  * @since 2016
  */
 public abstract class BarChartPainter extends ChartPainter
@@ -161,13 +161,21 @@ public abstract class BarChartPainter extends ChartPainter
 
 	protected abstract void updatePositionEncoding(Rectangle2D rectangle);
 
+	/**
+	 * Draws only bars whose geometry has been laid out. A selected chart may be
+	 * repainted between creation and its first layout, or while its bounds are
+	 * cleared during UI changes; neither the bars nor their selection outlines
+	 * are drawable in that state.
+	 */
 	@Override
 	public void draw(Graphics2D g2) {
+		if (g2 == null || getChartRectangle() == null) return;
 		super.draw(g2);
 
 		if (barPainters != null)
 			for (int i = 0; i < barPainters.size(); i++) {
 				BarPainter barPainter = barPainters.get(i);
+				if (barPainter.getBarRectangle() == null) continue;
 
 				barPainter.draw(g2);
 

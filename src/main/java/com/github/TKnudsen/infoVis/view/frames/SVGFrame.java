@@ -26,7 +26,7 @@ import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationThemeManager.Them
  * encourage Swing to clear native resources and break internal references.
  * </p>
  *
- * @version 1.04
+ * @version 1.05
  * @since 2016
  */
 public class SVGFrame extends JFrame implements ActionListener {
@@ -75,8 +75,6 @@ public class SVGFrame extends JFrame implements ActionListener {
 		// Get theme manager singleton
 		this.themeManager = VisualizationThemeManager.getInstance();
 
-		// Set initial theme (uses NimbusUITools integration)
-		themeManager.setThemePreset(ThemePreset.NIMBUS_UI_TOOLS, false);
 		this.currentTheme = themeManager.getTheme();
 
 		// ========== INITIALIZATION ==========
@@ -120,7 +118,7 @@ public class SVGFrame extends JFrame implements ActionListener {
 
 		// Build the first menu.
 		menu = new JMenu("Menu");
-		menu.setForeground(fontColor);
+		menu.setForeground(new javax.swing.plaf.ColorUIResource(currentTheme.getFontColor()));
 		menu.setMnemonic(KeyEvent.VK_A);
 		menu.getAccessibleContext().setAccessibleDescription("The only menu in this program that has menu items");
 		menuBar.add(menu);
@@ -128,7 +126,7 @@ public class SVGFrame extends JFrame implements ActionListener {
 		// a group of JMenuItems
 		JMenuItem screenCaptureItem;
 		screenCaptureItem = new JMenuItem("Take Screenshot", KeyEvent.VK_P);
-		screenCaptureItem.setForeground(fontColor);
+		screenCaptureItem.setForeground(new javax.swing.plaf.ColorUIResource(currentTheme.getFontColor()));
 		screenCaptureItem.setActionCommand(MENU_SCREENSHOT);
 		screenCaptureItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_1, ActionEvent.ALT_MASK));
 		screenCaptureItem.getAccessibleContext().setAccessibleDescription("This doesn't really do anything");
@@ -154,8 +152,14 @@ public class SVGFrame extends JFrame implements ActionListener {
 		menu.setMnemonic(KeyEvent.VK_T);
 
 		// Theme presets (type-safe via enum)
-		for (ThemePreset preset : ThemePreset.values()) {
-			JMenuItem item = new JMenuItem(preset.name().replace('_', ' '));
+		for (ThemePreset preset : new ThemePreset[] { ThemePreset.NIMBUS_UI_TOOLS,
+				ThemePreset.NIMBUS_LIGHT, ThemePreset.CLASSIC }) {
+			String label = switch (preset) {
+			case NIMBUS_UI_TOOLS -> "Nimbus Dark";
+			case NIMBUS_LIGHT -> "Nimbus Light";
+			default -> "Classic";
+			};
+			JMenuItem item = new JMenuItem(label);
 			item.addActionListener(e -> {
 				themeManager.setThemePreset(preset, true); // Preserve metrics
 			});

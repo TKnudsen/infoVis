@@ -5,15 +5,14 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.LayoutManager;
 import java.awt.Window;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
+
+import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationThemeManager;
 
 /**
  * <p>
@@ -21,7 +20,7 @@ import javax.swing.UnsupportedLookAndFeelException;
  * components.
  * </p>
  *
- * @version 1.20
+ * @version 1.21
  * @since 2018
  */
 public final class NimbusUITools {
@@ -64,8 +63,6 @@ public final class NimbusUITools {
 
 	public static final int STANDARD_BUTTON_SIZE = 32;
 
-	private static final Logger LOGGER = Logger.getLogger(NimbusUITools.class.getName());
-
 	// scale factor for fonts and sizes
 	private static double scaleFactor = 1.0;
 
@@ -81,7 +78,7 @@ public final class NimbusUITools {
 	 * component sizes. Values below 1 decrease them. Call this on the EDT.
 	 */
 	public static void setScaleFactor(double factor) {
-		if (factor <= 0.1) {
+		if (!Double.isFinite(factor) || factor <= 0.1) {
 			throw new IllegalArgumentException("scaleFactor too small");
 		}
 		scaleFactor = factor;
@@ -109,8 +106,8 @@ public final class NimbusUITools {
 	 * @return
 	 */
 	public static Color getBorderColor() {
-		Color c = new Color(15, 15, 15);
-		return c;
+		Color c = UIManager.getColor("nimbusBorder");
+		return c != null ? c : borderColor;
 	}
 
 	/**
@@ -118,8 +115,8 @@ public final class NimbusUITools {
 	 * @return
 	 */
 	public static Color getFonColor() {
-		Color c = Color.WHITE;
-		return c;
+		Color c = UIManager.getColor("text");
+		return c != null ? c : standardFontColor;
 	}
 
 	/**
@@ -153,56 +150,40 @@ public final class NimbusUITools {
 	}
 
 	/**
-	 * Switches to Nimbus look and feel and configures a dark theme. Call this on
-	 * the EDT.
+	 * Activates Nimbus with the current visualization theme (dark by default).
+	 * Existing windows are refreshed without changing models or selections.
+	 * Calls outside the EDT wait for activation, so subsequent component
+	 * construction uses Nimbus immediately.
 	 */
 	public static void switchToNimbus() {
-		if (!setNimbusLookAndFeel()) {
+		Runnable activate = () -> VisualizationThemeManager.getInstance().activateNimbusLookAndFeel();
+		if (SwingUtilities.isEventDispatchThread()) {
+			activate.run();
 			return;
 		}
-		configureNimbusDefaults();
-		// applyScaledFonts();
+		try {
+			SwingUtilities.invokeAndWait(activate);
+		} catch (InterruptedException exception) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Nimbus activation interrupted", exception);
+		} catch (java.lang.reflect.InvocationTargetException exception) {
+			throw new IllegalStateException("Could not activate Nimbus", exception.getCause());
+		}
 	}
 
-	private static boolean setNimbusLookAndFeel() {
-		for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
-			if ("Nimbus".equals(info.getName())) {
-				try {
-					UIManager.setLookAndFeel(info.getClassName());
-					return true;
-				} catch (ClassNotFoundException | InstantiationException | UnsupportedLookAndFeelException
-						| IllegalAccessException e) {
-					LOGGER.log(Level.WARNING, "Failed to set Nimbus look and feel", e);
-					return false;
-				}
-			}
-		}
-		LOGGER.warning("Nimbus look and feel not available");
-		return false;
-	}
-
-	private static void configureNimbusDefaults() {
-		UIManager.put("control", standardBackgroundColor);
-		UIManager.put("info", nimbusBase);
-		UIManager.put("nimbusBase", baseColor);
-		UIManager.put("nimbusLightBackground", textFieldColor);
-		UIManager.put("text", getFonColor());
-
-		UIManager.put("menuText", getFonColor());
-		UIManager.put("textForeground", getFonColor());
-		UIManager.put("Menu[Enabled].textForeground", getFonColor());
-		UIManager.put("MenuItem[Enabled].textForeground", getFonColor());
-
-		UIManager.put("nimbusFocus", focusColor);
-
-		// always capture base label font from *current* LAF (Nimbus)
-		Font lfFont = UIManager.getFont("Label.font");
-		if (lfFont == null) {
-			lfFont = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
-		}
-		baseLabelFont = lfFont;
-
-		applyScaledFonts();
+	/**
+	 * Synchronizes the legacy scale accessor after the theme manager has applied
+	 * fonts. Does not refresh windows or switch their look and feel.
+	 *
+	 * @param factor the positive, finite scale factor
+	 */
+	public static void synchronizeScaleFactor(double factor) {
+		if (!Double.isFinite(factor) || factor <= 0.1)
+			throw new IllegalArgumentException("Invalid scale factor: " + factor);
+		scaleFactor = factor;
+		Font current = UIManager.getFont("Label.font");
+		if (current != null)
+			baseLabelFont = current.deriveFont((float) (current.getSize2D() / factor));
 	}
 
 	private static void applyScaledFonts() {
