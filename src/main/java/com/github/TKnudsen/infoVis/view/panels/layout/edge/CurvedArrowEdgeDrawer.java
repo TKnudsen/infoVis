@@ -17,7 +17,7 @@ import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationTheme;
  * cases consumers have asked for -- no separate style/branch needed.
  *
  * @param <T> the node type
- * @version 1.0
+ * @version 1.02
  * @since 2026
  */
 public class CurvedArrowEdgeDrawer<T> implements EdgeDrawer<T> {
@@ -57,10 +57,13 @@ public class CurvedArrowEdgeDrawer<T> implements EdgeDrawer<T> {
 		float arrowLength = (float) (referenceSize * arrowLengthRatio);
 
 		Stroke previousStroke = g2.getStroke();
-		g2.setStroke(new BasicStroke(strokeWidth));
-		EdgeTools.drawDirectedEdge(g2, fromRect, toRect, offsetRatio, theme.getNeutralColor(), weight, curvature,
-				arrowLength, arrowBreadthRatio, label);
-		g2.setStroke(previousStroke);
+		try {
+			g2.setStroke(new BasicStroke(strokeWidth));
+			EdgeTools.drawDirectedEdge(g2, fromRect, toRect, offsetRatio, theme.getNeutralColor(), weight, curvature,
+					arrowLength, arrowBreadthRatio, label);
+		} finally {
+			g2.setStroke(previousStroke);
+		}
 	}
 
 	public double getOffsetRatio() {
