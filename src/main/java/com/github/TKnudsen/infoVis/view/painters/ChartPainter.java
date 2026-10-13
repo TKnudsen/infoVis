@@ -563,7 +563,7 @@ public abstract class ChartPainter {
 	 * newly-constructed painter might have gotten under a different, earlier L&F.
 	 */
 	public void resetToDefaults() {
-		this.backgroundPaint = LookAndFeelTools.uiColor("Panel.background", Color.WHITE);
+		this.backgroundPaint = null; // transparent; the hosting panel/UI owns the background, not the painter
 		this.borderPaint = LookAndFeelTools.uiColor("controlDkShadow", Color.DARK_GRAY);
 		this.paint = LookAndFeelTools.uiColor("Label.foreground", Color.BLACK);
 		this.stroke = DisplayTools.standardStroke;

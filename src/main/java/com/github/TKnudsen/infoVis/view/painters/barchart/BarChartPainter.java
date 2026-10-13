@@ -31,7 +31,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.PositionEncoding
  * Basic bar chart painter
  * </p>
  *
- * @version 2.12
+ * @version 2.13
  * @since 2016
  */
 public abstract class BarChartPainter extends ChartPainter
@@ -235,17 +235,20 @@ public abstract class BarChartPainter extends ChartPainter
 		return null;
 	}
 
+	/** Hit-testing skips bars without layout geometry, including during UI rebuilds. */
 	@Override
 	public List<Integer> getElementsAtPoint(Point p) {
 		if (p == null)
 			return null;
 
 		List<Integer> indices = new ArrayList<>();
+		if (getChartRectangle() == null) return indices;
 
 		if (barPainters != null)
 			for (int i = 0; i < barPainters.size(); i++) {
 				BarPainter barPainter = barPainters.get(i);
-				if (barPainter.getBarRectangle().contains(p))
+				Rectangle2D bounds = barPainter.getBarRectangle();
+				if (bounds != null && bounds.contains(p))
 					indices.add(new Integer(i));
 			}
 
@@ -258,11 +261,13 @@ public abstract class BarChartPainter extends ChartPainter
 			return null;
 
 		List<Integer> indices = new ArrayList<>();
+		if (getChartRectangle() == null) return indices;
 
 		if (barPainters != null)
 			for (int i = 0; i < barPainters.size(); i++) {
 				BarPainter barPainter = barPainters.get(i);
-				if (rectangle.intersects(barPainter.getBarRectangle()))
+				Rectangle2D bounds = barPainter.getBarRectangle();
+				if (bounds != null && rectangle.intersects(bounds))
 					indices.add(new Integer(i));
 			}
 

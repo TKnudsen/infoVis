@@ -30,7 +30,7 @@ import de.javagl.selection.SelectionModel;
  * used for real selection) so the two states stay independent.
  * </p>
  *
- * @version 1.00
+ * @version 1.01
  * @since 2026
  */
 public class HighlightHandler<T> extends InteractionHandler {
@@ -39,6 +39,8 @@ public class HighlightHandler<T> extends InteractionHandler {
 	private final MouseMotionListener mouseMotionListener;
 
 	private IClickSelection<T> hoverSelection;
+	private List<T> previousHover;
+	private final de.javagl.selection.SelectionListener<T> invalidateHover = event -> previousHover = null;
 
 	private final SelectionModel<T> highlightModel;
 
@@ -57,6 +59,7 @@ public class HighlightHandler<T> extends InteractionHandler {
 	 */
 	public void setHoverSelection(IClickSelection<T> hoverSelection) {
 		this.hoverSelection = hoverSelection;
+		previousHover = null;
 	}
 
 	private MouseListener createMouseListener() {
@@ -64,6 +67,7 @@ public class HighlightHandler<T> extends InteractionHandler {
 			@Override
 			public void mouseExited(MouseEvent e) {
 				highlightModel.clear();
+				previousHover = null;
 			}
 		};
 	}
@@ -82,21 +86,29 @@ public class HighlightHandler<T> extends InteractionHandler {
 			return;
 
 		List<T> elements = hoverSelection.getElementsAtPoint(p);
+		// Cached adapters return the same list while the hovered group stays
+		// unchanged. Other updates to a shared model invalidate this shortcut.
+		if (hoverSelection instanceof com.github.TKnudsen.infoVis.view.interaction.AggregatePointSelection<?, ?>
+				&& elements != null && elements == previousHover) return;
 		if (elements == null || elements.isEmpty())
 			highlightModel.clear();
 		else {
 			highlightModel.setSelection(elements);
 		}
+		previousHover = elements;
 	}
 
 	@Override
 	public void attachTo(Component newComponent) {
+		previousHover = null;
 		if (component != null) {
+			highlightModel.removeSelectionListener(invalidateHover);
 			component.removeMouseListener(mouseListener);
 			component.removeMouseMotionListener(mouseMotionListener);
 		}
 		this.component = newComponent;
 		if (component != null) {
+			highlightModel.addSelectionListener(invalidateHover);
 			component.addMouseListener(mouseListener);
 			component.addMouseMotionListener(mouseMotionListener);
 		}
