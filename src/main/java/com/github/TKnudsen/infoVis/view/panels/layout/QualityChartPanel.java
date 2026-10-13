@@ -14,9 +14,9 @@ import javax.swing.JPanel;
 import javax.swing.border.TitledBorder;
 
 import de.javagl.layoutanalyzer.QualityDataRecorder;
-import de.javagl.layoutanalyzer.utils.Colors;
 import de.javagl.viewer.MouseControl;
 import de.javagl.viewer.functions.FunctionPanel;
+import de.javagl.layoutanalyzer.utils.Colors;
 
 /**
  * A live min/max/avg chart for one {@link QualityDataRecorder}, built

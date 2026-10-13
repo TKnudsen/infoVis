@@ -8,11 +8,11 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.Function;
 
-import com.github.TKnudsen.infoVis.view.panels.trajectory.TrajectoryChartPanel;
-import com.github.TKnudsen.infoVis.view.panels.trajectory.TrajectoryChartPanels;
 import com.github.TKnudsen.infoVis.view.frames.SVGFrameTools;
 import com.github.TKnudsen.infoVis.view.interaction.handlers.SelectionHandler;
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
+import com.github.TKnudsen.infoVis.view.panels.trajectory.TrajectoryChartPanel;
+import com.github.TKnudsen.infoVis.view.panels.trajectory.TrajectoryChartPanels;
 import com.github.TKnudsen.infoVis.view.tools.ColorTools;
 import com.github.TKnudsen.infoVis.view.visualChannels.size.impl.SizeEncodingFunction;
 
