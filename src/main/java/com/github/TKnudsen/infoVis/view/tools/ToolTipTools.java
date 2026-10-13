@@ -1,6 +1,15 @@
 package com.github.TKnudsen.infoVis.view.tools;
 
 import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.font.LineBreakMeasurer;
+import java.awt.font.TextAttribute;
+import java.awt.image.BufferedImage;
+import java.text.AttributedString;
+import java.util.ArrayList;
+import java.util.List;
 import java.awt.Point;
 import java.awt.geom.Rectangle2D;
 
@@ -13,7 +22,7 @@ import com.github.TKnudsen.infoVis.view.painters.string.StringPainter;
  * Utilities for the creation of tool tips
  * </p>
  *
- * @version 1.04
+ * @version 1.05
  * @since 2016
  */
 public class ToolTipTools {
@@ -32,6 +41,80 @@ public class ToolTipTools {
 		Rectangle2D rect = new Rectangle2D.Double(xStart, yStart, width, height);
 
 		return rect;
+	}
+
+
+	/**
+	 * Creates a readable tooltip centered horizontally around the pointer and
+	 * constrained to the supplied screen-space viewport. Long text wraps at
+	 * measured line boundaries, including within an unbroken word when needed.
+	 * The box prefers the space above the pointer, then below it. Text exceeding
+	 * the available height ends with an ellipsis; the font is never shrunk.
+	 *
+	 * @param context screen-space viewport (not zoomed layout bounds)
+	 * @param point cursor location in the same coordinates
+	 * @param text tooltip content
+	 * @param font font used for measurement and drawing
+	 * @return tooltip painter, or null when the viewport cannot fit a text line
+	 */
+	public static StringPainter createWrappedToolTip(Rectangle2D context, Point point, String text, Font font) {
+		if (context == null || point == null || font == null || context.isEmpty()) return null;
+		final int margin = 6;
+		final int padding = 6;
+		double availableWidth = Math.min(480, context.getWidth() - 2 * margin);
+		double availableHeight = context.getHeight() - 2 * margin;
+		if (availableWidth <= 2 * padding) return null;
+
+		Graphics2D measurement = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+		try {
+			FontMetrics metrics = measurement.getFontMetrics(font);
+			int maxLines = (int) ((availableHeight - 2 * padding) / metrics.getHeight());
+			if (maxLines < 1) return null;
+			List<String> lines = new ArrayList<>();
+			String content = text == null ? "" : text.replace("\t", "    ").replace("\r\n", "\n").replace('\r', '\n');
+			boolean omitted = false;
+			for (String paragraph : content.split("\n", -1)) {
+				if (lines.size() == maxLines) { omitted = true; break; }
+				if (paragraph.isEmpty()) { lines.add(""); continue; }
+				AttributedString attributed = new AttributedString(paragraph);
+				attributed.addAttribute(TextAttribute.FONT, font);
+				LineBreakMeasurer measurer = new LineBreakMeasurer(attributed.getIterator(), metrics.getFontRenderContext());
+				while (measurer.getPosition() < paragraph.length()) {
+					if (lines.size() == maxLines) { omitted = true; break; }
+					int start = measurer.getPosition();
+					measurer.nextLayout((float) (availableWidth - 2 * padding));
+					int end = measurer.getPosition();
+					// Integer font metrics can be slightly wider than text-layout advances.
+					while (end > start + 1 && metrics.stringWidth(paragraph.substring(start, end)) > availableWidth - 2 * padding)
+						end = paragraph.offsetByCodePoints(end, -1);
+					measurer.setPosition(end);
+					lines.add(paragraph.substring(start, end));
+				}
+				if (omitted) break;
+			}
+			if (omitted) {
+				String last = lines.get(lines.size() - 1).stripTrailing();
+				while (!last.isEmpty() && metrics.stringWidth(last + "...") > availableWidth - 2 * padding)
+					last = last.substring(0, last.offsetByCodePoints(last.length(), -1));
+				lines.set(lines.size() - 1, last + "...");
+			}
+			double width = Math.min(availableWidth, lines.stream().mapToInt(metrics::stringWidth).max().orElse(0) + 2 * padding);
+			double height = lines.size() * metrics.getHeight() + 2 * padding;
+			double minX = context.getMinX() + margin;
+			double minY = context.getMinY() + margin;
+			double x = Math.max(minX, Math.min(point.x - width / 2, context.getMaxX() - margin - width));
+			double y = point.y - 10 - height;
+			if (y < minY) y = point.y + 10;
+			y = Math.max(minY, Math.min(y, context.getMaxY() - margin - height));
+			StringPainter painter = new StringPainter(String.join("\n", lines));
+			painter.setFont(font);
+			painter.setOffset(padding);
+			painter.setHorizontalStringAlignment(StringPainter.HorizontalStringAlignment.LEFT);
+			painter.setRectangle(new Rectangle2D.Double(x, y, width, height));
+			painter.setBackgroundPaint(ColorTools.setAlpha(Color.DARK_GRAY, 0.90f));
+			painter.setFontColor(Color.WHITE);
+			return painter;
+		} finally { measurement.dispose(); }
 	}
 
 	/**

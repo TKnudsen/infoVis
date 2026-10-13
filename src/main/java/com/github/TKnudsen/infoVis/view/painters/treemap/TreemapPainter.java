@@ -17,8 +17,6 @@ import com.github.TKnudsen.infoVis.view.interaction.IRectangleSelection;
 import com.github.TKnudsen.infoVis.view.interaction.ISelectionVisualizer;
 import com.github.TKnudsen.infoVis.view.interaction.ITooltip;
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
-import com.github.TKnudsen.infoVis.view.painters.string.StringPainter;
-import com.github.TKnudsen.infoVis.view.tools.ColorTools;
 import com.github.TKnudsen.infoVis.view.tools.ToolTipTools;
 
 /**
@@ -48,7 +46,7 @@ import com.github.TKnudsen.infoVis.view.tools.ToolTipTools;
  * individual bars rather than bar groups.
  *
  * @param <T> the type of a leaf's underlying item, e.g. a {@code File}
- * @version 1.01
+ * @version 1.09
  * @since 2026
  */
 public class TreemapPainter<T> extends ChartPainter implements IClickSelection<TreemapNode<T>>,
@@ -56,11 +54,34 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 
 	private TreemapNode<T> root;
 
-	private Color lineColor = Color.BLACK;
+	private Color lineColor = Color.GRAY;
+	private Color viewportBackingColor = Color.GRAY;
+
+	/**
+	 * Sets the backing beneath subpixel cells, independently of the hosting
+	 * panel's theme background. Null disables the backing. The default is
+	 * neutral gray; panel background resets cannot overwrite this setting.
+	 */
+	public void setViewportBackingColor(Color color) {
+		viewportBackingColor = color;
+	}
+	private Color[] borderColors = borderColors(Color.GRAY);
+
+	/** Whether contour opacity follows each cell or the visible treemap as a whole. */
+	public enum BorderOpacityMode { PER_CELL, GLOBAL }
+
+	private BorderOpacityMode borderOpacityMode = BorderOpacityMode.PER_CELL;
+
+	/** Selects the contour-density calculation; per-cell opacity is the default. */
+	public void setBorderOpacityMode(BorderOpacityMode mode) {
+		borderOpacityMode = java.util.Objects.requireNonNull(mode);
+	}
 	private Color highlightColor = Color.ORANGE;
 
 	private Function<? super TreemapNode<T>, Color> fillColorFunction = n -> Color.LIGHT_GRAY;
 	private Function<? super TreemapNode<T>, Boolean> selectedFunction;
+	private Function<? super TreemapNode<T>, Boolean> highlightedFunction;
+	private Color hoverColor = Color.CYAN;
 
 	private boolean toolTipping = true;
 	private AffineTransform viewTransform = new AffineTransform();
@@ -83,8 +104,16 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 		this.fillColorFunction = fillColorFunction;
 	}
 
+	/** Independent transient hover outline; preserves tile fill and persistent selection. */
+	public void setHighlightedFunction(Function<? super TreemapNode<T>, Boolean> highlightedFunction) {
+		this.highlightedFunction = highlightedFunction;
+	}
+
+	public void setHoverColor(Color hoverColor) { this.hoverColor = java.util.Objects.requireNonNull(hoverColor); }
+
 	public void setLineColor(Color lineColor) {
-		this.lineColor = lineColor;
+		this.lineColor = java.util.Objects.requireNonNull(lineColor);
+		borderColors = borderColors(lineColor);
 	}
 
 	public Color getLineColor() {
@@ -142,15 +171,27 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 		Graphics2D graphics = (Graphics2D) g2.create();
 		try {
 			graphics.clip(getChartRectangle());
+			// Backing is data-rendering context, separate from the generic UI background.
+			// Fill before zoom/pan so the entire screen-space viewport is covered.
+			if (viewportBackingColor != null) {
+				graphics.setColor(viewportBackingColor);
+				graphics.fill(getChartRectangle());
+			}
 			graphics.transform(viewTransform);
 			// Keep outlines one component pixel wide at every zoom level.
 			graphics.setStroke(new BasicStroke((float) (1.0 / viewTransform.getScaleX())));
 			Rectangle2D visible = inverseViewTransform.createTransformedShape(getChartRectangle()).getBounds2D();
-			drawNode(graphics, root, visible);
+			int sharedAlpha = -1;
+			if (borderOpacityMode == BorderOpacityMode.GLOBAL) {
+				double[] areas = new double[2];
+				collectVisibleAreas(root, visible, 0.5 / viewTransform.getScaleX(), areas);
+				sharedAlpha = contourAlpha(areas[0] > 0 ? areas[1] / areas[0] : 0);
+			}
+			drawNode(graphics, root, visible, sharedAlpha);
 		} finally { graphics.dispose(); }
 	}
 
-	private void drawNode(Graphics2D g2, TreemapNode<T> node, Rectangle2D visible) {
+	private void drawNode(Graphics2D g2, TreemapNode<T> node, Rectangle2D visible, int sharedAlpha) {
 		Rectangle2D bounds = node.getBounds();
 		if (bounds == null || bounds.getWidth() <= 0 || bounds.getHeight() <= 0 || !bounds.intersects(visible))
 			return;
@@ -163,15 +204,84 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 			g2.setColor(fill);
 			g2.fill(bounds);
 
-			g2.setColor(lineColor);
-			g2.draw(bounds);
+			drawBorder(g2, bounds, sharedAlpha);
+			if (highlightedFunction != null && Boolean.TRUE.equals(highlightedFunction.apply(node))) {
+				java.awt.Stroke previous = g2.getStroke();
+				try {
+					double inset = 1.0 / viewTransform.getScaleX();
+					g2.setStroke(new BasicStroke((float) (2 * inset)));
+					g2.setColor(hoverColor);
+					g2.draw(new Rectangle2D.Double(bounds.getX() + inset, bounds.getY() + inset,
+							Math.max(0, bounds.getWidth() - 2 * inset), Math.max(0, bounds.getHeight() - 2 * inset)));
+				} finally { g2.setStroke(previous); }
+			}
 		} else {
-			g2.setColor(lineColor);
-			g2.draw(bounds);
+			drawBorder(g2, bounds, sharedAlpha);
 
 			for (TreemapNode<T> child : node.getChildren())
-				drawNode(g2, child, visible);
+				drawNode(g2, child, visible, sharedAlpha);
 		}
+	}
+
+
+	/**
+	 * Fades ordinary contours according to the fraction of screen area left for
+	 * the interior. The one-pixel stroke is centered on the boundary, consuming
+	 * half a pixel on each side inside the cell. Interior shares of 10%, 50%
+	 * and 90% give zero, quarter and full contour opacity respectively. The
+	 * squared ramp suppresses contours more strongly in dense regions.
+	 * Hover outlines and selection fills are independent of this calculation.
+	 */
+	private void drawBorder(Graphics2D graphics, Rectangle2D bounds, int sharedAlpha) {
+		int alpha = sharedAlpha;
+		if (alpha < 0) {
+			double scale = viewTransform.getScaleX();
+			double width = bounds.getWidth() * scale;
+			double height = bounds.getHeight() * scale;
+			double interiorShare = Math.max(0, 1 - 1 / width) * Math.max(0, 1 - 1 / height);
+			alpha = contourAlpha(interiorShare);
+		}
+		if (alpha == 0) return;
+		graphics.setColor(borderColors[alpha]);
+		graphics.draw(bounds);
+	}
+
+
+	private static int contourAlpha(double interiorShare) {
+		double opacity = Math.max(0, Math.min(1, (interiorShare - 0.10) / 0.80));
+		return (int) Math.round(255 * opacity * opacity);
+	}
+
+	/**
+	 * Sums visible leaf area and visible interior area. Leaves partition the
+	 * treemap, so ancestor rectangles are excluded to avoid counting the same
+	 * pixels repeatedly. Clipping also excludes borders outside the viewport.
+	 * No per-cell objects are allocated in this additional traversal.
+	 */
+	private void collectVisibleAreas(TreemapNode<T> node, Rectangle2D visible, double inset, double[] areas) {
+		Rectangle2D bounds = node.getBounds();
+		if (bounds == null || bounds.isEmpty() || !bounds.intersects(visible)) return;
+		if (!node.isLeaf()) {
+			for (TreemapNode<T> child : node.getChildren()) collectVisibleAreas(child, visible, inset, areas);
+			return;
+		}
+		areas[0] += intersectionArea(bounds.getMinX(), bounds.getMinY(), bounds.getMaxX(), bounds.getMaxY(), visible);
+		areas[1] += intersectionArea(bounds.getMinX() + inset, bounds.getMinY() + inset,
+				bounds.getMaxX() - inset, bounds.getMaxY() - inset, visible);
+	}
+
+	private static double intersectionArea(double minX, double minY, double maxX, double maxY, Rectangle2D visible) {
+		return Math.max(0, Math.min(maxX, visible.getMaxX()) - Math.max(minX, visible.getMinX()))
+				* Math.max(0, Math.min(maxY, visible.getMaxY()) - Math.max(minY, visible.getMinY()));
+	}
+
+	/** Cache the opacity ramp so dense treemaps do not allocate a color per cell. */
+	private static Color[] borderColors(Color color) {
+		Color[] colors = new Color[256];
+		for (int alpha = 0; alpha < colors.length; alpha++)
+			colors[alpha] = new Color(color.getRed(), color.getGreen(), color.getBlue(),
+					(int) Math.round(color.getAlpha() * alpha / 255.0));
+		return colors;
 	}
 
 	@Override
@@ -234,37 +344,14 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 		this.selectedFunction = selectedFunction;
 	}
 
-	/** Labels can run long (a full file path); shown in full up to this many characters, ellipsized beyond it. */
-	private static final int TOOLTIP_MAX_CHARS = 255;
-
-	/** Rough per-character width estimate (13pt font) for sizing the tooltip box; {@link StringPainter} truncates/fits to the real font metrics at draw time regardless, so an imprecise estimate here only affects how generously wide the box is offered, not correctness. */
-	private static final double TOOLTIP_CHAR_WIDTH_ESTIMATE = 7.5;
-
-	/** Shows the label (file/folder name) of whatever tile is under the pointer, reusing the same deepest-node lookup {@link #getElementsAtPoint(Point)} uses. */
+	/** Shows a centered, wrapped label within the unzoomed viewport bounds. */
 	@Override
 	public ChartPainter getTooltip(Point p) {
-		if (!toolTipping || p == null || root == null)
-			return null;
-
+		if (!toolTipping || p == null || root == null) return null;
 		List<TreemapNode<T>> matches = getElementsAtPoint(p);
 		if (matches.isEmpty()) return null;
-		TreemapNode<T> node = matches.get(0);
-
-		String label = node.getLabel();
-		if (label == null)
-			label = "";
-		if (label.length() > TOOLTIP_MAX_CHARS)
-			label = label.substring(0, TOOLTIP_MAX_CHARS) + "...";
-
-		double width = Math.max(160, label.length() * TOOLTIP_CHAR_WIDTH_ESTIMATE + 16);
-
-		StringPainter stringPainter = new StringPainter(label);
-		stringPainter.setRectangle(ToolTipTools.createToolTipRectangle(getRectangle(), p, width, 28));
-		stringPainter.setBackgroundPaint(ColorTools.setAlpha(Color.DARK_GRAY, 0.75f));
-		stringPainter.setFontColor(Color.WHITE);
-		stringPainter.setFontSize(13);
-
-		return stringPainter;
+		return ToolTipTools.createWrappedToolTip(getChartRectangle(), p, matches.get(0).getLabel(),
+				getFont().deriveFont(13.0f));
 	}
 
 	@Override

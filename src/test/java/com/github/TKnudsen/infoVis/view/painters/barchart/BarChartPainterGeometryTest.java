@@ -17,7 +17,7 @@ import org.junit.Test;
  * selection must render normally once bounds arrive.
  * </p>
  *
- * @version 1.0
+ * @version 1.01
  * @since 2026
  */
 public class BarChartPainterGeometryTest {
@@ -36,17 +36,46 @@ public class BarChartPainterGeometryTest {
 		painter.setSelectedFunction(index -> true);
 		painter.setSelectionPaint(Color.RED);
 		painter.barPainters.get(0).setBarRectangle(null);
+		Rectangle2D valid = painter.barPainters.get(1).getBarRectangle();
+		assertEquals(List.of(1), painter.getElementsAtPoint(new java.awt.Point((int) valid.getCenterX(), (int) valid.getCenterY())));
+		assertEquals(List.of(1), painter.getElementsInRectangle(new Rectangle2D.Double(0, 0, 100, 100)));
 		assertTrue(nonTransparentPixels(render(painter)) > 0);
+	}
+
+	@Test public void hoverToleratesMissingBarBoundsInsideAnExistingChart() throws Exception {
+		javax.swing.SwingUtilities.invokeAndWait(() -> {
+			BarChartPainter painter = new BarChartVerticalPainter(List.of(2, 4), List.of(Color.BLUE, Color.BLUE));
+			painter.setRectangle(new Rectangle2D.Double(10, 10, 80, 80));
+			for (var bar : painter.barPainters) bar.setBarRectangle(null);
+			assertNotNull(painter.getRectangle());
+			var model = de.javagl.selection.SelectionModels.<Integer>create();
+			model.setSelection(List.of(0));
+			var handler = new com.github.TKnudsen.infoVis.view.interaction.handlers.HighlightHandler<Integer>(model);
+			handler.setHoverSelection(painter);
+			var panel = new javax.swing.JPanel(); handler.attachTo(panel);
+			panel.dispatchEvent(new java.awt.event.MouseEvent(panel, java.awt.event.MouseEvent.MOUSE_MOVED,
+					0, 0, 40, 40, 0, false));
+			assertTrue(model.getSelection().isEmpty());
+			painter.setRectangle(new Rectangle2D.Double(10, 10, 80, 80));
+			Rectangle2D valid = painter.barPainters.get(1).getBarRectangle();
+			panel.dispatchEvent(new java.awt.event.MouseEvent(panel, java.awt.event.MouseEvent.MOUSE_MOVED,
+					0, 0, (int) valid.getCenterX(), (int) valid.getCenterY(), 0, false));
+			assertEquals(java.util.Set.of(1), model.getSelection());
+			handler.attachTo(null);
+		});
 	}
 
 	private static void checkLifecycle(BarChartPainter painter) {
 		painter.setSelectedFunction(index -> true);
 		painter.setSelectionPaint(Color.RED);
 		assertEquals(0, nonTransparentPixels(render(painter)));
+		assertTrue(painter.getElementsAtPoint(new java.awt.Point(40, 40)).isEmpty());
+		assertTrue(painter.getElementsInRectangle(new Rectangle2D.Double(0, 0, 100, 100)).isEmpty());
 		painter.setRectangle(new Rectangle2D.Double(10, 10, 80, 80));
 		assertTrue("Selection outline is drawn after layout", redPixels(render(painter)) > 0);
 		painter.setRectangle(null);
 		assertEquals("Cleared parent bounds must not paint stale children", 0, nonTransparentPixels(render(painter)));
+		assertTrue(painter.getElementsInRectangle(new Rectangle2D.Double(0, 0, 100, 100)).isEmpty());
 		painter.setRectangle(new Rectangle2D.Double(15, 15, 70, 70));
 		assertTrue(redPixels(render(painter)) > 0);
 	}
