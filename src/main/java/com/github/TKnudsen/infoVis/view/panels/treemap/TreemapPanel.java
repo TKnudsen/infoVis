@@ -2,6 +2,11 @@ package com.github.TKnudsen.infoVis.view.panels.treemap;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.AffineTransform;
+import javax.swing.SwingUtilities;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
@@ -34,8 +39,14 @@ import de.javagl.selection.SelectionModels;
  * #setOnDisplayRootChanged(Consumer)} rather than built in here, since this
  * panel has no knowledge of what {@code T} represents.
  *
+ * <p>
+ * Optional geometric zoom keeps tile layout and hierarchy scope unchanged.
+ * Picking is transformed with the drawing; selection rectangles and tooltips
+ * remain in component coordinates. Navigating to a different node resets zoom.
+ * </p>
+ *
  * @param <T> the type of a leaf's underlying item, e.g. a {@code File}
- * @version 1.0
+ * @version 1.02
  * @since 2026
  */
 public class TreemapPanel<T> extends InfoVisChartPanel {
@@ -46,6 +57,11 @@ public class TreemapPanel<T> extends InfoVisChartPanel {
 	private final SelectionHandler<TreemapNode<T>> selectionHandler;
 
 	private TreemapNode<T> displayRoot;
+	private boolean zoomEnabled;
+	private double zoomFactor = 1;
+	private double panX, panY;
+	private Point panStart;
+	private static final double MAX_ZOOM = 64;
 
 	/** Fired whenever {@link #showNode(TreemapNode)} changes the displayed scope, for any reason (drill-down, external navigation, reset). */
 	private Consumer<TreemapNode<T>> onDisplayRootChanged;
@@ -90,7 +106,7 @@ public class TreemapPanel<T> extends InfoVisChartPanel {
 		addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
-				if (e.getClickCount() != 2)
+				if (e.getClickCount() != 2 || !SwingUtilities.isLeftMouseButton(e))
 					return;
 
 				List<TreemapNode<T>> hit = treemapPainter.getElementsAtPoint(e.getPoint());
@@ -103,6 +119,93 @@ public class TreemapPanel<T> extends InfoVisChartPanel {
 					onDrillDown.accept(target);
 			}
 		});
+		addMouseWheelListener(event -> {
+			if (!zoomEnabled || treemapPainter.getRectangle() == null
+					|| !treemapPainter.getRectangle().contains(event.getPoint())) return;
+			zoomAt(Math.pow(1.15, -event.getPreciseWheelRotation()), event.getPoint());
+			event.consume();
+		});
+		MouseAdapter pan = new MouseAdapter() {
+			@Override public void mousePressed(MouseEvent event) {
+				if (zoomEnabled && (SwingUtilities.isMiddleMouseButton(event)
+						|| SwingUtilities.isRightMouseButton(event))) panStart = event.getPoint();
+			}
+			@Override public void mouseDragged(MouseEvent event) {
+				if (panStart == null || (event.getModifiersEx()
+						& (MouseEvent.BUTTON2_DOWN_MASK | MouseEvent.BUTTON3_DOWN_MASK)) == 0) return;
+				panX += event.getX() - panStart.x;
+				panY += event.getY() - panStart.y;
+				panStart = event.getPoint();
+				applyViewport();
+			}
+			@Override public void mouseReleased(MouseEvent event) {
+				if (SwingUtilities.isMiddleMouseButton(event) || SwingUtilities.isRightMouseButton(event))
+					panStart = null;
+			}
+		};
+		addMouseListener(pan);
+		addMouseMotionListener(pan);
+		addComponentListener(new java.awt.event.ComponentAdapter() {
+			@Override public void componentResized(java.awt.event.ComponentEvent event) { applyViewport(); }
+		});
+
+	}
+
+	/**
+	 * Enables wheel zoom and right- or middle-button drag panning. Disabled by default to retain
+	 * existing embedding behavior. Disabling restores the full view. Call on EDT.
+	 */
+	public void setZoomEnabled(boolean enabled) {
+		zoomEnabled = enabled;
+		if (!enabled) resetZoom();
+	}
+
+	public boolean isZoomEnabled() { return zoomEnabled; }
+
+	/** @return the magnification, between 1 and 64 */
+	public double getZoomFactor() { return zoomFactor; }
+
+	/**
+	 * Magnifies around the given component-coordinate anchor without relayouting
+	 * tiles. Clamps the view so it covers its viewport. Call on EDT.
+	 *
+	 * @param factor positive finite relative magnification
+	 * @param anchor mouse/anchor position in component coordinates
+	 */
+	public void zoomAt(double factor, Point2D anchor) {
+		if (!Double.isFinite(factor) || factor <= 0 || anchor == null
+				|| !Double.isFinite(anchor.getX()) || !Double.isFinite(anchor.getY()))
+			throw new IllegalArgumentException("Zoom requires a finite positive factor and anchor");
+		Rectangle2D viewport = treemapPainter.getRectangle();
+		if (!zoomEnabled || viewport == null || !viewport.contains(anchor)) return;
+		double old = zoomFactor;
+		zoomFactor = Math.max(1, Math.min(MAX_ZOOM, old * factor));
+		double ratio = zoomFactor / old;
+		panX = anchor.getX() - (anchor.getX() - panX) * ratio;
+		panY = anchor.getY() - (anchor.getY() - panY) * ratio;
+		applyViewport();
+		firePropertyChange("zoomFactor", old, zoomFactor);
+	}
+
+	/** Restores the full view without changing the displayed hierarchy scope. */
+	public void resetZoom() {
+		double old = zoomFactor;
+		zoomFactor = 1;
+		panX = panY = 0;
+		panStart = null;
+		applyViewport();
+		firePropertyChange("zoomFactor", old, zoomFactor);
+	}
+
+	private void applyViewport() {
+		Rectangle2D viewport = treemapPainter.getRectangle();
+		if (viewport != null) {
+			panX = Math.max(viewport.getMaxX() * (1 - zoomFactor), Math.min(viewport.getMinX() * (1 - zoomFactor), panX));
+			panY = Math.max(viewport.getMaxY() * (1 - zoomFactor), Math.min(viewport.getMinY() * (1 - zoomFactor), panY));
+		}
+		treemapPainter.setViewTransform(new AffineTransform(zoomFactor, 0, 0, zoomFactor, panX, panY));
+		setToolTipPainter(null);
+		repaint();
 	}
 
 	public TreemapPainter<T> getTreemapPainter() {
@@ -159,6 +262,7 @@ public class TreemapPanel<T> extends InfoVisChartPanel {
 		if (node == null)
 			return;
 
+		if (node != displayRoot) resetZoom();
 		displayRoot = node;
 		treemapPainter.setRoot(node);
 		if (treemapPainter.getRectangle() != null)

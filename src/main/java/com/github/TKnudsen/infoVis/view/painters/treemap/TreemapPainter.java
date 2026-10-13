@@ -1,9 +1,12 @@
 package com.github.TKnudsen.infoVis.view.painters.treemap;
 
 import java.awt.Color;
+import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.geom.Rectangle2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.RectangularShape;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +48,7 @@ import com.github.TKnudsen.infoVis.view.tools.ToolTipTools;
  * individual bars rather than bar groups.
  *
  * @param <T> the type of a leaf's underlying item, e.g. a {@code File}
- * @version 1.0
+ * @version 1.01
  * @since 2026
  */
 public class TreemapPainter<T> extends ChartPainter implements IClickSelection<TreemapNode<T>>,
@@ -60,6 +63,8 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 	private Function<? super TreemapNode<T>, Boolean> selectedFunction;
 
 	private boolean toolTipping = true;
+	private AffineTransform viewTransform = new AffineTransform();
+	private AffineTransform inverseViewTransform = new AffineTransform();
 
 	public TreemapPainter(TreemapNode<T> root) {
 		this.root = root;
@@ -94,6 +99,33 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 		return highlightColor;
 	}
 
+	/**
+	 * Sets a positive uniform scale and translation from layout coordinates to
+	 * component coordinates. Tile bounds remain unchanged; picking uses the
+	 * inverse mapping and tooltips stay in component coordinates.
+	 *
+	 * @param transform uniform scale/translation, or null for the identity
+	 * @throws IllegalArgumentException for non-finite, non-uniform or rotated transforms
+	 */
+	public void setViewTransform(AffineTransform transform) {
+		AffineTransform next = transform == null ? new AffineTransform() : new AffineTransform(transform);
+		if (!Double.isFinite(next.getScaleX()) || next.getScaleX() <= 0
+				|| next.getScaleX() != next.getScaleY() || next.getShearX() != 0 || next.getShearY() != 0
+				|| !Double.isFinite(next.getTranslateX()) || !Double.isFinite(next.getTranslateY()))
+			throw new IllegalArgumentException("Treemap view requires finite positive uniform scale and translation");
+		try {
+			inverseViewTransform = next.createInverse();
+			viewTransform = next;
+		} catch (java.awt.geom.NoninvertibleTransformException exception) {
+			throw new IllegalArgumentException("Treemap view is not invertible", exception);
+		}
+	}
+
+	/** @return a defensive copy of the current layout-to-component transform */
+	public AffineTransform getViewTransform() {
+		return new AffineTransform(viewTransform);
+	}
+
 	@Override
 	public void setRectangle(Rectangle2D rectangle) {
 		super.setRectangle(rectangle);
@@ -104,17 +136,23 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 
 	@Override
 	public void draw(Graphics2D g2) {
+		if (g2 == null || getChartRectangle() == null) return;
 		super.draw(g2);
-
-		if (root == null)
-			return;
-
-		drawNode(g2, root);
+		if (root == null) return;
+		Graphics2D graphics = (Graphics2D) g2.create();
+		try {
+			graphics.clip(getChartRectangle());
+			graphics.transform(viewTransform);
+			// Keep outlines one component pixel wide at every zoom level.
+			graphics.setStroke(new BasicStroke((float) (1.0 / viewTransform.getScaleX())));
+			Rectangle2D visible = inverseViewTransform.createTransformedShape(getChartRectangle()).getBounds2D();
+			drawNode(graphics, root, visible);
+		} finally { graphics.dispose(); }
 	}
 
-	private void drawNode(Graphics2D g2, TreemapNode<T> node) {
+	private void drawNode(Graphics2D g2, TreemapNode<T> node, Rectangle2D visible) {
 		Rectangle2D bounds = node.getBounds();
-		if (bounds == null || bounds.getWidth() <= 0 || bounds.getHeight() <= 0)
+		if (bounds == null || bounds.getWidth() <= 0 || bounds.getHeight() <= 0 || !bounds.intersects(visible))
 			return;
 
 		if (node.isLeaf()) {
@@ -132,17 +170,17 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 			g2.draw(bounds);
 
 			for (TreemapNode<T> child : node.getChildren())
-				drawNode(g2, child);
+				drawNode(g2, child, visible);
 		}
 	}
 
 	@Override
 	public List<TreemapNode<T>> getElementsAtPoint(Point p) {
 		List<TreemapNode<T>> result = new ArrayList<>();
-		if (p == null || root == null)
+		if (p == null || root == null || getChartRectangle() == null || !getChartRectangle().contains(p))
 			return result;
 
-		TreemapNode<T> match = findDeepestAt(root, p);
+		TreemapNode<T> match = findDeepestAt(root, inverseViewTransform.transform(p, null));
 		if (match != null)
 			result.add(match);
 
@@ -154,7 +192,7 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 	 * whose bounds contain it -- the single most specific tile under the
 	 * pointer, be it a leaf or a folder.
 	 */
-	private TreemapNode<T> findDeepestAt(TreemapNode<T> node, Point p) {
+	private TreemapNode<T> findDeepestAt(TreemapNode<T> node, Point2D p) {
 		if (node.getBounds() == null || !node.getBounds().contains(p))
 			return null;
 
@@ -170,10 +208,12 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 	@Override
 	public List<TreemapNode<T>> getElementsInRectangle(RectangularShape rectangle) {
 		List<TreemapNode<T>> result = new ArrayList<>();
-		if (rectangle == null || root == null)
+		if (rectangle == null || root == null || getChartRectangle() == null)
 			return result;
-
-		collectLeavesIntersecting(root, rectangle, result);
+		Rectangle2D screen = rectangle.getBounds2D().createIntersection(getChartRectangle());
+		if (screen.isEmpty()) return result;
+		Rectangle2D layout = inverseViewTransform.createTransformedShape(screen).getBounds2D();
+		collectLeavesIntersecting(root, layout, result);
 		return result;
 	}
 
@@ -206,9 +246,9 @@ public class TreemapPainter<T> extends ChartPainter implements IClickSelection<T
 		if (!toolTipping || p == null || root == null)
 			return null;
 
-		TreemapNode<T> node = findDeepestAt(root, p);
-		if (node == null)
-			return null;
+		List<TreemapNode<T>> matches = getElementsAtPoint(p);
+		if (matches.isEmpty()) return null;
+		TreemapNode<T> node = matches.get(0);
 
 		String label = node.getLabel();
 		if (label == null)
