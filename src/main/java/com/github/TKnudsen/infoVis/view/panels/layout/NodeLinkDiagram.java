@@ -17,13 +17,9 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RectangularShape;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
-import javax.swing.SwingWorker;
-import javax.swing.Timer;
-import com.github.TKnudsen.graphLayouts.quality.GraphLayoutQualityTools;
-import com.github.TKnudsen.graphLayouts.quality.GraphLayoutQualityTools.EdgeLengths;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -31,6 +27,11 @@ import java.util.function.Function;
 import java.util.function.ToDoubleBiFunction;
 import java.util.function.ToDoubleFunction;
 
+import javax.swing.SwingWorker;
+import javax.swing.Timer;
+
+import com.github.TKnudsen.graphLayouts.quality.GraphLayoutQualityTools;
+import com.github.TKnudsen.graphLayouts.quality.GraphLayoutQualityTools.EdgeLengths;
 import com.github.TKnudsen.infoVis.view.interaction.IClickSelection;
 import com.github.TKnudsen.infoVis.view.interaction.IRectangleSelection;
 import com.github.TKnudsen.infoVis.view.interaction.handlers.HighlightHandler;
@@ -45,47 +46,47 @@ import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationTheme;
 import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationThemeHandler;
 import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationThemeManager;
 import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationThemeManager.Subscription;
+import de.javagl.layoutanalyzer.Layout;
 
 import de.javagl.geom.ArrowCreator;
 import de.javagl.geom.Arrows;
 import de.javagl.geom.Points;
 import de.javagl.layoutanalyzer.AspectData;
-import de.javagl.layoutanalyzer.Layout;
-import de.javagl.layoutanalyzer.LayouterTask;
 import de.javagl.layoutanalyzer.Layouter;
 import de.javagl.layoutanalyzer.LayouterListener;
+import de.javagl.layoutanalyzer.LayouterTask;
 import de.javagl.layoutanalyzer.aspects.Aspect;
+import de.javagl.layoutanalyzer.aspects.PairwiseRepulsionForce;
 import de.javagl.layoutanalyzer.aspects.ShapeBoundsBorderRepulsionForce;
 import de.javagl.layoutanalyzer.aspects.TargetPositionForce;
 import de.javagl.layoutanalyzer.objects.LayoutObject;
-import de.javagl.layoutanalyzer.utils.Colors;
+import de.javagl.selection.SelectionModel;
 import de.javagl.swing.tasks.runner.TaskRunner;
 import de.javagl.swing.tasks.runner.TaskRunnerController;
-
-import de.javagl.selection.SelectionModel;
+import de.javagl.layoutanalyzer.utils.Colors;
 
 /**
  * Generic node-link diagram: positions arbitrary objects {@code T} using the
- * two-step "projection, then local declutter via physics" approach -- each
- * node is pulled toward an externally supplied target position (typically a
- * dimensionality-reduction/projection coordinate) by a {@link
- * TargetPositionForce}, while {@link PairwiseRepulsionForce}/{@link
- * ShapeBoundsRepulsionForce}/{@link ShapeBoundsBorderRepulsionForce} keep
- * nodes from overlapping each other or the diagram's border -- a continuous,
- * animated refinement (via {@code de.javagl.layoutanalyzer}'s {@link
- * Layouter} running on a background {@link TaskRunner}), not a one-shot
+ * two-step "projection, then local declutter via physics" approach -- each node
+ * is pulled toward an externally supplied target position (typically a
+ * dimensionality-reduction/projection coordinate) by a
+ * {@link TargetPositionForce}, while
+ * {@link PairwiseRepulsionForce}/{@link ShapeBoundsRepulsionForce}/{@link ShapeBoundsBorderRepulsionForce}
+ * keep nodes from overlapping each other or the diagram's border -- a
+ * continuous, animated refinement (via {@code de.javagl.layoutanalyzer}'s
+ * {@link Layouter} running on a background {@link TaskRunner}), not a one-shot
  * layout.
  *
  * <p>
  * Generalizes {@code relation-discovery}'s {@code BinGraphCanvas} (the
  * `Bin`-specific node-link diagram this is modeled on) to an arbitrary node
- * type, using the same {@code ChartPainter}-per-node rendering ({@link
- * PainterLayoutObject}/{@link PainterLayoutPanel}) and the same {@code
+ * type, using the same {@code ChartPainter}-per-node rendering
+ * ({@link PainterLayoutObject}/{@link PainterLayoutPanel}) and the same {@code
  * SelectionHandler}/{@code HighlightHandler} over {@code SelectionModel}
  * interaction pattern, injected rather than hardcoded. Cluster outlines and
- * cluster-centroid edges (bin-specific concepts) are intentionally left out
- * of this base; a subclass can add them the same way {@code BinGraphCanvas}
- * does for bins.
+ * cluster-centroid edges (bin-specific concepts) are intentionally left out of
+ * this base; a subclass can add them the same way {@code BinGraphCanvas} does
+ * for bins.
  * </p>
  *
  * <p>
@@ -98,11 +99,11 @@ import de.javagl.selection.SelectionModel;
  * </p>
  *
  * @param <T> the node type
- * @version 1.10
+ * @version 1.16
  * @since 2026
  */
-public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSelection<T>, IRectangleSelection<T>,
-		VisualizationThemeHandler {
+public class NodeLinkDiagram<T> extends PainterLayoutPanel
+		implements IClickSelection<T>, IRectangleSelection<T>, VisualizationThemeHandler {
 
 	private static final long serialVersionUID = 1L;
 
@@ -147,7 +148,11 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	private double defaultNodeWidth = DEFAULT_NODE_SIZE;
 	private double defaultNodeHeight = DEFAULT_NODE_SIZE;
 
-	/** See {@link #setSizeWeightFunction(ToDoubleFunction)}. Null (the default) means every node stays at {@link #defaultNodeWidth}/{@link #defaultNodeHeight}. */
+	/**
+	 * See {@link #setSizeWeightFunction(ToDoubleFunction)}. Null (the default)
+	 * means every node stays at
+	 * {@link #defaultNodeWidth}/{@link #defaultNodeHeight}.
+	 */
 	private ToDoubleFunction<T> sizeWeightOf = null;
 	/** See {@link #setSizeWeightScale(double)}. */
 	private double sizeWeightScale = 0.0;
@@ -162,9 +167,9 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	/** @see #setEdgeHighlightDeemphasis(double) */
 	private double edgeHighlightDeemphasis = 0.15;
 	private EdgeDrawer<T> edgeDrawer = new CurvedArrowEdgeDrawer<>();
-	private static final String[] QUALITY_CRITERIA = { "\u2191 Nodes", "\u2191 Edges", "\u2193 Node overlaps",
-			"\u2193 Edge crossings (straight)", "\u2191 Distance preservation (r)", "\u2193 Target deviation (world units)",
-			"\u2193 Node movement (world units/s)" };
+	private static final String[] QUALITY_CRITERIA = { "\u2191 Nodes", "\u2191 Edges",
+			"\u2191 Topology preservation (r)", "\u2193 Node overlaps", "\u2193 Edge crossings",
+			"\u2193 Target deviation (world units)", "\u2193 Node movement (world units/s)" };
 	private static final String QUALITY_PENDING_TEXT = qualityReadout("NA", "NA", "NA", "NA", "NA", "NA", "NA");
 	private String qualityAssessmentText;
 	private boolean qualityAssessmentEnabled;
@@ -203,7 +208,8 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	 * @param painterFactory         builds the {@link ChartPainter} for a node
 	 * @param edgeWeightFunction     edge weight between two nodes, or null/NaN for
 	 *                               no edge; pass null to disable edges entirely
-	 * @param selectionModel         shared, persistent (click/drag-driven) selection
+	 * @param selectionModel         shared, persistent (click/drag-driven)
+	 *                               selection
 	 * @param highlightModel         shared, transient (hover-driven) highlight,
 	 *                               independent of {@code selectionModel}
 	 */
@@ -227,7 +233,7 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 
 		this.themeManager = VisualizationThemeManager.getInstance();
 		this.currentTheme = themeManager.getTheme();
-		this.themeSubscription = themeManager.registerThemeHandler(this);
+		this.themeSubscription = themeManager.addThemeChangeListener(this::handleThemeChange);
 
 		for (T node : nodes)
 			createNode(node);
@@ -318,11 +324,12 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	/**
 	 * The {@link TaskRunnerController} driving {@link #start()}/{@link #pause()}/
 	 * {@link #stop()} -- exposed so callers can build buttons directly from its
-	 * {@code Action}s (e.g. {@code new JButton(getTaskRunnerController().getStartAction())})
-	 * instead of a disconnected button wired to a lambda, so the button's
-	 * enabled/selected state automatically reflects the simulation's real state
-	 * (the start action disables itself once running; the pause action's
-	 * selected state toggles with pause/resume).
+	 * {@code Action}s (e.g.
+	 * {@code new JButton(getTaskRunnerController().getStartAction())}) instead of a
+	 * disconnected button wired to a lambda, so the button's enabled/selected state
+	 * automatically reflects the simulation's real state (the start action disables
+	 * itself once running; the pause action's selected state toggles with
+	 * pause/resume).
 	 */
 	public TaskRunnerController getTaskRunnerController() {
 		return taskRunnerController;
@@ -341,18 +348,18 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 
 	/**
 	 * Lets each node's rendered size vary with a caller-supplied per-node value
-	 * (e.g. cluster size) around {@link #defaultNodeWidth}/{@link
-	 * #defaultNodeHeight}, instead of every node sharing one fixed size --
-	 * ported from {@code relation-discovery}'s own bin-glyph "interestingness"
-	 * sizing ({@code BinGraphCanvas#refreshBinShapes}), generalized to any
-	 * {@code T} and any caller-chosen weight. Null (the default) disables
-	 * weighting entirely: every node stays at the plain default size, exactly
-	 * today's behavior.
+	 * (e.g. cluster size) around
+	 * {@link #defaultNodeWidth}/{@link #defaultNodeHeight}, instead of every node
+	 * sharing one fixed size -- ported from {@code relation-discovery}'s own
+	 * bin-glyph "interestingness" sizing ({@code BinGraphCanvas#refreshBinShapes}),
+	 * generalized to any {@code T} and any caller-chosen weight. Null (the default)
+	 * disables weighting entirely: every node stays at the plain default size,
+	 * exactly today's behavior.
 	 *
-	 * @param sizeWeightOf the per-node weight (any scale; only relative
-	 *                     differences across the CURRENT node set matter, since
-	 *                     it's normalized against their own min/max every
-	 *                     refresh) or {@code null} to disable weighting
+	 * @param sizeWeightOf the per-node weight (any scale; only relative differences
+	 *                     across the CURRENT node set matter, since it's normalized
+	 *                     against their own min/max every refresh) or {@code null}
+	 *                     to disable weighting
 	 */
 	public void setSizeWeightFunction(ToDoubleFunction<T> sizeWeightOf) {
 		this.sizeWeightOf = sizeWeightOf;
@@ -361,11 +368,11 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 
 	/**
 	 * How strongly {@link #setSizeWeightFunction(ToDoubleFunction)}'s weight
-	 * spreads node sizes around the default: 0 keeps every node at the default
-	 * size regardless of weight (same effect as a null weight function); 1.0
-	 * spreads sizes by the full ratio {@code relation-discovery}'s own default
-	 * spread uses. Values are not clamped, so a caller can exaggerate the
-	 * spread beyond 1.0 if that reads better for a particular dataset.
+	 * spreads node sizes around the default: 0 keeps every node at the default size
+	 * regardless of weight (same effect as a null weight function); 1.0 spreads
+	 * sizes by the full ratio {@code relation-discovery}'s own default spread uses.
+	 * Values are not clamped, so a caller can exaggerate the spread beyond 1.0 if
+	 * that reads better for a particular dataset.
 	 */
 	public void setSizeWeightScale(double sizeWeightScale) {
 		this.sizeWeightScale = sizeWeightScale;
@@ -377,16 +384,16 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	}
 
 	/**
-	 * Resizes every current node from {@link #defaultNodeWidth}/{@link
-	 * #defaultNodeHeight}, blended by {@link #sizeWeightOf}'s value for that
-	 * node (normalized against the current node set's own min/max) and {@link
-	 * #sizeWeightScale} -- same normalize-then-blend formula as {@code
+	 * Resizes every current node from
+	 * {@link #defaultNodeWidth}/{@link #defaultNodeHeight}, blended by
+	 * {@link #sizeWeightOf}'s value for that node (normalized against the current
+	 * node set's own min/max) and {@link #sizeWeightScale} -- same
+	 * normalize-then-blend formula as {@code
 	 * BinGraphCanvas#refreshBinShapes}: {@code v = 1 - scale*0.5 +
-	 * normalized*scale}, so sizes spread symmetrically around the default
-	 * rather than only shrinking or only growing. A no-op (leaves whatever
-	 * shape each node already has) while {@link #sizeWeightOf} is null or
-	 * {@link #sizeWeightScale} is not positive -- today's plain, unweighted
-	 * behavior.
+	 * normalized*scale}, so sizes spread symmetrically around the default rather
+	 * than only shrinking or only growing. A no-op (leaves whatever shape each node
+	 * already has) while {@link #sizeWeightOf} is null or {@link #sizeWeightScale}
+	 * is not positive -- today's plain, unweighted behavior.
 	 */
 	private void refreshNodeSizes() {
 		if (sizeWeightOf == null || !(sizeWeightScale > 0))
@@ -412,7 +419,10 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		}
 	}
 
-	/** Lets another view react to every layout tick (e.g. to stay in sync with live, animating positions). */
+	/**
+	 * Lets another view react to every layout tick (e.g. to stay in sync with live,
+	 * animating positions).
+	 */
 	public void addLayouterListener(LayouterListener layouterListener) {
 		layouter.addLayouterListener(layouterListener);
 	}
@@ -420,33 +430,39 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	/**
 	 * The declutter physics' force {@link Aspect}s (target-position,
 	 * pairwise-repulsion, shape-bounds-repulsion, border-repulsion,
-	 * edge-attraction), in the order they were added to the {@link Layouter}
-	 * -- for interactive steering UIs (e.g. {@link LayoutSteeringPanel}) that
-	 * expose each aspect's weight and force-quality independently.
+	 * edge-attraction), in the order they were added to the {@link Layouter} -- for
+	 * interactive steering UIs (e.g. {@link LayoutSteeringPanel}) that expose each
+	 * aspect's weight and force-quality independently.
 	 */
 	public List<Aspect> getAspects() {
 		return List.of(targetPositionForce, pairwiseRepulsionForce, shapeBoundsRepulsionForce,
 				shapeBoundsBorderRepulsionForce, edgeAttractionForce);
 	}
 
-	/** Persistent (click/drag-driven) selection -- the same model passed into the constructor. */
+	/**
+	 * Persistent (click/drag-driven) selection -- the same model passed into the
+	 * constructor.
+	 */
 	public SelectionModel<T> getSelectionModel() {
 		return selectionHandler.getSelectionModel();
 	}
 
 	/**
-	 * When false, a left-button drag no longer drags out a selection rectangle
-	 * at all: no marquee is drawn, and the gesture no longer writes into
-	 * {@link #getSelectionModel()} -- for a caller that only wants click
-	 * selection (or no selection gesture at all) and finds the drag-rectangle
-	 * both unused and visually surprising. Click selection is unaffected.
+	 * When false, a left-button drag no longer drags out a selection rectangle at
+	 * all: no marquee is drawn, and the gesture no longer writes into
+	 * {@link #getSelectionModel()} -- for a caller that only wants click selection
+	 * (or no selection gesture at all) and finds the drag-rectangle both unused and
+	 * visually surprising. Click selection is unaffected.
 	 */
 	public void setRectangleSelectionEnabled(boolean rectangleSelectionEnabled) {
 		this.rectangleSelectionEnabled = rectangleSelectionEnabled;
 		selectionHandler.setRectangleSelection(rectangleSelectionEnabled ? this : null);
 	}
 
-	/** Transient (hover-driven) highlight -- the same model passed into the constructor. */
+	/**
+	 * Transient (hover-driven) highlight -- the same model passed into the
+	 * constructor.
+	 */
 	public SelectionModel<T> getHighlightModel() {
 		return highlightHandler.getHighlightModel();
 	}
@@ -468,19 +484,19 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		// an unset shape to (0,0,0,0)), and nothing ever becomes visible even
 		// though the node is correctly positioned and painted
 		Rectangle2D rectangle = painter.getRectangle();
-		layoutObject.setShape(rectangle != null ? rectangle
-				: new Rectangle2D.Double(0, 0, defaultNodeWidth, defaultNodeHeight));
+		layoutObject.setShape(
+				rectangle != null ? rectangle : new Rectangle2D.Double(0, 0, defaultNodeWidth, defaultNodeHeight));
 
 		addLayoutObject(id, layoutObject);
 		return layoutObject;
 	}
 
 	/**
-	 * Adds a node after construction (e.g. the underlying dataset grew). A
-	 * no-op if {@code node} is already part of this diagram. The new node is
-	 * registered with the target-position force immediately (via {@link
-	 * #targetPositionProvider}), so it participates in the live declutter
-	 * simulation like every node added at construction time.
+	 * Adds a node after construction (e.g. the underlying dataset grew). A no-op if
+	 * {@code node} is already part of this diagram. The new node is registered with
+	 * the target-position force immediately (via {@link #targetPositionProvider}),
+	 * so it participates in the live declutter simulation like every node added at
+	 * construction time.
 	 */
 	public void addNode(T node) {
 		invalidateQualityAssessment();
@@ -511,8 +527,8 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	}
 
 	/**
-	 * Removes a node after construction (e.g. the underlying dataset shrank).
-	 * A no-op if {@code node} is not part of this diagram.
+	 * Removes a node after construction (e.g. the underlying dataset shrank). A
+	 * no-op if {@code node} is not part of this diagram.
 	 */
 	public void removeNode(T node) {
 		invalidateQualityAssessment();
@@ -562,8 +578,8 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	/**
 	 * Resizes a node's shape after construction (e.g. to reflect a changed
 	 * data-driven size, such as an interestingness score), re-centered on its
-	 * current position, and repaints. A no-op if {@code node} is not part of
-	 * this diagram.
+	 * current position, and repaints. A no-op if {@code node} is not part of this
+	 * diagram.
 	 */
 	public void setShape(T node, java.awt.Shape shape) {
 		invalidateQualityAssessment();
@@ -575,14 +591,18 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		repaint();
 	}
 
-	/** @return the node's current position, relative [0,1] x [0,1] (world-space, not on-screen pixels) */
+	/**
+	 * @return the node's current position, relative [0,1] x [0,1] (world-space, not
+	 *         on-screen pixels)
+	 */
 	public Point2D getLayoutPosition(T node) {
 		PainterLayoutObject layoutObject = layoutObjectOf(node);
 		if (layoutObject == null)
 			return null;
 
 		Point2D position = layoutObject.getPosition();
-		return position == null ? null : new Point2D.Double(position.getX() / worldWidth, position.getY() / worldHeight);
+		return position == null ? null
+				: new Point2D.Double(position.getX() / worldWidth, position.getY() / worldHeight);
 	}
 
 	private PainterLayoutObject layoutObjectOf(T node) {
@@ -605,7 +625,10 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		}
 	}
 
-	/** Re-reads every node's target position (e.g. after the underlying projection changed) and nudges the simulation. */
+	/**
+	 * Re-reads every node's target position (e.g. after the underlying projection
+	 * changed) and nudges the simulation.
+	 */
 	public void refreshPositions() {
 		invalidateQualityAssessment();
 		refreshTargetPositions();
@@ -622,15 +645,14 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 
 	/**
 	 * World size the physics simulation runs in; independent of on-screen pixel
-	 * size by default (so zoom/pan never require re-running the simulation),
-	 * but a caller that never explicitly chooses one here gets it auto-fitted to
-	 * this diagram's actual pixel size instead (see the component-resize
-	 * handling in the constructor) -- otherwise, embedding this diagram into a
-	 * panel much smaller or larger than {@link #DEFAULT_WORLD_WIDTH}/{@link
-	 * #DEFAULT_WORLD_HEIGHT} silently scatters every node's target position
-	 * outside the visible viewport. Calling this method opts out of that
-	 * auto-fit permanently, for a caller that wants a fixed world size
-	 * regardless of the component's pixel size.
+	 * size by default (so zoom/pan never require re-running the simulation), but a
+	 * caller that never explicitly chooses one here gets it auto-fitted to this
+	 * diagram's actual pixel size instead (see the component-resize handling in the
+	 * constructor) -- otherwise, embedding this diagram into a panel much smaller
+	 * or larger than {@link #DEFAULT_WORLD_WIDTH}/{@link #DEFAULT_WORLD_HEIGHT}
+	 * silently scatters every node's target position outside the visible viewport.
+	 * Calling this method opts out of that auto-fit permanently, for a caller that
+	 * wants a fixed world size regardless of the component's pixel size.
 	 */
 	public void setWorldSize(double worldWidth, double worldHeight) {
 		worldSizeExplicitlySet = true;
@@ -643,7 +665,8 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		this.worldHeight = worldHeight;
 		refreshTargetPositions();
 		shapeBoundsBorderRepulsionForce.setBorder(borderRectangle());
-		pairwiseRepulsionForce.setRepulsionDistance(Math.min(worldWidth, worldHeight) * PAIRWISE_REPULSION_DISTANCE_RATIO);
+		pairwiseRepulsionForce
+				.setRepulsionDistance(Math.min(worldWidth, worldHeight) * PAIRWISE_REPULSION_DISTANCE_RATIO);
 		pairwiseRepulsionForce.precomputeNeighborDensity(getLayoutObjects());
 
 		if (edgeDrawer instanceof CurvedArrowEdgeDrawer<T> curvedArrowEdgeDrawer)
@@ -677,13 +700,13 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	}
 
 	/**
-	 * How much an edge touching neither of the currently highlighted nodes
-	 * (see {@link #getHighlightModel()}) is scaled down by, multiplicatively,
-	 * whenever at least one node IS highlighted -- legacy's own node-link
-	 * highlight behavior, where hovering a node reads as "everything else
-	 * fades back" rather than the hovered node's own edges visibly growing. A
-	 * value of 1.0 disables the effect entirely (every edge drawn at its
-	 * normal weight regardless of highlight state).
+	 * How much an edge touching neither of the currently highlighted nodes (see
+	 * {@link #getHighlightModel()}) is scaled down by, multiplicatively, whenever
+	 * at least one node IS highlighted -- legacy's own node-link highlight
+	 * behavior, where hovering a node reads as "everything else fades back" rather
+	 * than the hovered node's own edges visibly growing. A value of 1.0 disables
+	 * the effect entirely (every edge drawn at its normal weight regardless of
+	 * highlight state).
 	 */
 	public void setEdgeHighlightDeemphasis(double edgeHighlightDeemphasis) {
 		this.edgeHighlightDeemphasis = edgeHighlightDeemphasis;
@@ -700,7 +723,10 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	 */
 	private final Map<Long, Map<Long, Double>> edgeWeightCache = new java.util.HashMap<>();
 
-	/** Clears the edge-weight cache (e.g. after the data backing {@code edgeWeightFunction} changed) and repaints. */
+	/**
+	 * Clears the edge-weight cache (e.g. after the data backing
+	 * {@code edgeWeightFunction} changed) and repaints.
+	 */
 	public void invalidateEdgeWeights() {
 		invalidateQualityAssessment();
 		edgeWeightCache.clear();
@@ -719,13 +745,13 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	}
 
 	/**
-	 * Rebuilds {@link #edgeAttractionForce}'s directed edge set from {@link
-	 * #edgeWeightFunction}, same source and same ordered-pair iteration {@link
-	 * #drawEdges(Graphics2D)} already uses -- called wherever the node set or
-	 * the underlying edge data changes (construction, {@link #addNode}/{@link
-	 * #removeNode}, {@link #invalidateEdgeWeights()}), so the force stays a
-	 * directed mirror of whatever edges are actually drawn, not whatever was
-	 * last known.
+	 * Rebuilds {@link #edgeAttractionForce}'s directed edge set from
+	 * {@link #edgeWeightFunction}, same source and same ordered-pair iteration
+	 * {@link #drawEdges(Graphics2D)} already uses -- called wherever the node set
+	 * or the underlying edge data changes (construction,
+	 * {@link #addNode}/{@link #removeNode}, {@link #invalidateEdgeWeights()}), so
+	 * the force stays a directed mirror of whatever edges are actually drawn, not
+	 * whatever was last known.
 	 */
 	private void rebuildEdgeAttractionForce() {
 		if (edgeWeightFunction == null) {
@@ -847,9 +873,15 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	public void setQualityAssessmentEnabled(boolean enabled) {
 		qualityAssessmentEnabled = enabled;
 		invalidateQualityAssessment();
-		if (qualityWorker != null) { qualityWorker.cancel(true); qualityWorker = null; }
+		if (qualityWorker != null) {
+			qualityWorker.cancel(true);
+			qualityWorker = null;
+		}
 		if (enabled) {
-			if (isDisplayable()) { qualityTimer.start(); assessCurrentDiagram(); }
+			if (isDisplayable()) {
+				qualityTimer.start();
+				assessCurrentDiagram();
+			}
 		} else {
 			qualityTimer.stop();
 			setQualityAssessmentText(null);
@@ -868,20 +900,25 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		forceQualityRefreshPending = false;
 		previousQualityPositions = Map.of();
 		previousQualitySample = 0;
-		if (qualityAssessmentEnabled) setQualityAssessmentText(QUALITY_PENDING_TEXT);
+		if (qualityAssessmentEnabled)
+			setQualityAssessmentText(QUALITY_PENDING_TEXT);
 	}
 
 	@Override
 	public void addNotify() {
 		super.addNotify();
-		if (qualityAssessmentEnabled) qualityTimer.start();
+		if (qualityAssessmentEnabled)
+			qualityTimer.start();
 	}
 
 	@Override
 	public void removeNotify() {
 		qualityTimer.stop();
 		invalidateQualityAssessment();
-		if (qualityWorker != null) { qualityWorker.cancel(true); qualityWorker = null; }
+		if (qualityWorker != null) {
+			qualityWorker.cancel(true);
+			qualityWorker = null;
+		}
 		super.removeNotify();
 	}
 
@@ -890,9 +927,11 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 			javax.swing.SwingUtilities.invokeLater(this::requestForceQualityRefresh);
 			return;
 		}
-		if (!qualityAssessmentEnabled) return;
+		if (!qualityAssessmentEnabled)
+			return;
 		forceQualityRefreshPending = true;
-		if (forceQualityRefreshQueued) return;
+		if (forceQualityRefreshQueued)
+			return;
 		forceQualityRefreshQueued = true;
 		javax.swing.SwingUtilities.invokeLater(() -> {
 			forceQualityRefreshQueued = false;
@@ -901,7 +940,8 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	}
 
 	private void assessCurrentDiagram() {
-		if (!qualityAssessmentEnabled || !isShowing() || qualityWorker != null) return;
+		if (!qualityAssessmentEnabled || !isShowing() || qualityWorker != null)
+			return;
 		forceQualityRefreshPending = false;
 		int capturedRevision = qualityRevision;
 		Map<String, Map<String, Double>> graph = new LinkedHashMap<>();
@@ -915,14 +955,15 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 			var object = getLayoutObject(entry.getValue());
 			Point2D point = object == null ? null : object.getPosition();
 			Rectangle2D rectangle = object == null ? null : object.getRectangle();
-			if (point == null || rectangle == null || !Double.isFinite(point.getX()) || !Double.isFinite(point.getY())) {
+			if (point == null || rectangle == null || !Double.isFinite(point.getX())
+					|| !Double.isFinite(point.getY())) {
 				setQualityAssessmentText(QUALITY_PENDING_TEXT);
 				return;
 			}
 			Point2D copy = new Point2D.Double(point.getX(), point.getY());
 			String name = entry.getValue().toString();
 			graph.put(name, new LinkedHashMap<>());
-			positions.put(name, new Double[] {copy.getX(), copy.getY()});
+			positions.put(name, new Double[] { copy.getX(), copy.getY() });
 			bounds.add((Rectangle2D) rectangle.clone());
 			sampledPositions.put(entry.getValue(), copy);
 			Point2D target = targetPositionProvider.apply(entry.getKey());
@@ -931,42 +972,55 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 				targets++;
 			}
 			Point2D old = previousQualityPositions.get(entry.getValue());
-			if (old != null) { movement += copy.distance(old); previous++; }
-		}
-		for (var a : nodeIds.entrySet()) for (var b : nodeIds.entrySet()) {
-			if (a.getValue().equals(b.getValue()) || edgeWeightFunction == null) continue;
-			double weight = getEdgeWeight(a.getKey(), a.getValue(), b.getKey(), b.getValue());
-			if (Double.isFinite(weight) && weight > 0) {
-				graph.get(a.getValue().toString()).put(b.getValue().toString(), 1.0);
-				graph.get(b.getValue().toString()).put(a.getValue().toString(), 1.0);
+			if (old != null) {
+				movement += copy.distance(old);
+				previous++;
 			}
 		}
+		for (var a : nodeIds.entrySet())
+			for (var b : nodeIds.entrySet()) {
+				if (a.getValue().equals(b.getValue()) || edgeWeightFunction == null)
+					continue;
+				double weight = getEdgeWeight(a.getKey(), a.getValue(), b.getKey(), b.getValue());
+				if (Double.isFinite(weight) && weight > 0) {
+					graph.get(a.getValue().toString()).put(b.getValue().toString(), 1.0);
+					graph.get(b.getValue().toString()).put(a.getValue().toString(), 1.0);
+				}
+			}
 		double elapsed = (sampledAt - previousQualitySample) / 1e9;
 		QualitySnapshot snapshot = new QualitySnapshot(graph, positions, bounds,
 				targets == 0 ? Double.NaN : deviation / targets,
-				previousQualitySample == 0 || previous == 0 || elapsed <= 0 ? Double.NaN : movement / previous / elapsed);
+				previousQualitySample == 0 || previous == 0 || elapsed <= 0 ? Double.NaN
+						: movement / previous / elapsed);
 		previousQualityPositions = sampledPositions;
 		previousQualitySample = sampledAt;
 		qualityWorker = new SwingWorker<>() {
 			@Override
-			protected String doInBackground() { return measureQuality(snapshot); }
+			protected String doInBackground() {
+				return measureQuality(snapshot);
+			}
 
 			@Override
 			protected void done() {
-				if (qualityWorker != this) return;
+				if (qualityWorker != this)
+					return;
 				qualityWorker = null;
 				if (isCancelled() || !qualityAssessmentEnabled || capturedRevision != qualityRevision) {
-					if (forceQualityRefreshPending) requestForceQualityRefresh();
+					if (forceQualityRefreshPending)
+						requestForceQualityRefresh();
 					return;
 				}
-				try { setQualityAssessmentText(get()); }
-				catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
-				catch (java.util.concurrent.ExecutionException exception) {
+				try {
+					setQualityAssessmentText(get());
+				} catch (InterruptedException exception) {
+					Thread.currentThread().interrupt();
+				} catch (java.util.concurrent.ExecutionException exception) {
 					setQualityAssessmentText(QUALITY_PENDING_TEXT);
 					java.util.logging.Logger.getLogger(NodeLinkDiagram.class.getName()).log(
 							java.util.logging.Level.WARNING, "Could not assess current diagram", exception.getCause());
 				} finally {
-					if (forceQualityRefreshPending) requestForceQualityRefresh();
+					if (forceQualityRefreshPending)
+						requestForceQualityRefresh();
 				}
 			}
 		};
@@ -974,20 +1028,23 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	}
 
 	static record QualitySnapshot(Map<String, Map<String, Double>> graph, Map<String, Double[]> positions,
-			List<Rectangle2D> bounds, double targetDeviation, double movement) { }
+			List<Rectangle2D> bounds, double targetDeviation, double movement) {
+	}
 
 	static String measureQuality(QualitySnapshot snapshot) {
 		var quality = GraphLayoutQualityTools.assess(snapshot.graph(), snapshot.positions(), EdgeLengths.UNWEIGHTED);
 		long overlaps = 0;
 		for (int i = 0; i < snapshot.bounds().size(); i++) {
-			if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+			if (Thread.currentThread().isInterrupted())
+				throw new java.util.concurrent.CancellationException();
 			for (int j = i + 1; j < snapshot.bounds().size(); j++)
-				if (snapshot.bounds().get(i).intersects(snapshot.bounds().get(j))) overlaps++;
+				if (snapshot.bounds().get(i).intersects(snapshot.bounds().get(j)))
+					overlaps++;
 		}
 		int edges = snapshot.graph().values().stream().mapToInt(Map::size).sum() / 2;
 		return qualityReadout(Integer.toString(snapshot.positions().size()), Integer.toString(edges),
-				Long.toString(overlaps), Long.toString(quality.crossings()),
-				qualityValue(quality.graphDistanceCorrelation(), 3), qualityValue(snapshot.targetDeviation(), 1),
+				qualityValue(quality.graphDistanceCorrelation(), 3), Long.toString(overlaps),
+				Long.toString(quality.crossings()), qualityValue(snapshot.targetDeviation(), 1),
 				qualityValue(snapshot.movement(), 1));
 	}
 
@@ -1003,12 +1060,12 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	}
 
 	/**
-	 * Sets a multiline quality readout in the upper-right corner, in screen
-	 * space. Null or empty text hides it. The caller computes the metrics and
-	 * updates this text on the EDT; painting performs no quality calculations.
-	 * The first line is a heading. Remaining colon-separated lines form two
-	 * columns: right-aligned values followed by left-aligned criteria. Units
-	 * belong to the criterion text, leaving values purely numeric or NA.
+	 * Sets a multiline quality readout in the upper-right corner, in screen space.
+	 * Null or empty text hides it. The caller computes the metrics and updates this
+	 * text on the EDT; painting performs no quality calculations. The first line is
+	 * a heading. Remaining colon-separated lines form two columns: right-aligned
+	 * values followed by left-aligned criteria. Units belong to the criterion text,
+	 * leaving values purely numeric or NA.
 	 */
 	public void setQualityAssessmentText(String text) {
 		qualityAssessmentText = text;
@@ -1023,7 +1080,8 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 	}
 
 	private void paintQualityAssessment(Graphics2D graphics) {
-		if (qualityAssessmentText == null || qualityAssessmentText.isEmpty()) return;
+		if (qualityAssessmentText == null || qualityAssessmentText.isEmpty())
+			return;
 		Graphics2D g2 = (Graphics2D) graphics.create();
 		try {
 			var baseFont = currentTheme.getBaseFont();
@@ -1043,48 +1101,53 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 			var headingFont = font.deriveFont(java.awt.Font.BOLD);
 			int padding = 0, gap = 14, rowHeight = metrics.getHeight() + 3;
 			labelWidth = Math.max(labelWidth, g2.getFontMetrics(headingFont).stringWidth(lines[0]));
-			String legend = "\u2191 higher / \u2193 lower";
+			String legend = "\u2191\u2193 high / low is good";
 			labelWidth = Math.max(labelWidth, metrics.stringWidth(legend));
 			int width = labelWidth + gap + valueWidth;
 			int x = Math.max(0, getWidth() - width), y = 0;
-			g2.setColor(currentTheme.getFontColor());
+			g2.setColor(currentTheme.getSecondaryFontColor());
 			g2.setFont(headingFont);
 			g2.drawString(lines[0], x + padding + valueWidth + gap, y + padding + metrics.getAscent());
 			g2.setFont(font);
 			g2.drawString(legend, x + padding + valueWidth + gap,
 					y + padding + metrics.getHeight() + 2 + metrics.getAscent());
 			int valueRight = x + padding + valueWidth;
+			int sectionGap = 5, groupGap = 0;
+			int firstRowBaseline = y + padding + metrics.getHeight() + 2 + metrics.getAscent() + rowHeight + sectionGap;
 			for (int i = 0; i < rows.length; i++) {
-				int baseline = y + padding + 2 * metrics.getHeight() + 6 + metrics.getAscent() + i * rowHeight;
+				if (i > 0 && rows[i][0].startsWith("\u2193") && rows[i - 1][0].startsWith("\u2191")) groupGap = sectionGap;
+				int baseline = firstRowBaseline + i * rowHeight + groupGap;
 				g2.drawString(rows[i][1], valueRight - metrics.stringWidth(rows[i][1]), baseline);
 				g2.drawString(rows[i][0], valueRight + gap, baseline);
 			}
-		} finally { g2.dispose(); }
+		} finally {
+			g2.dispose();
+		}
 	}
 
 	/**
-	 * Extension point for subclasses that need to draw more than painters and
-	 * edges in world space (e.g. cluster outlines/centroid edges) -- called
-	 * after painters/edges, still inside the pan/zoom transform so additional
-	 * drawing stays aligned with node positions. Empty by default.
+	 * Extension point for subclasses that need to draw more than painters and edges
+	 * in world space (e.g. cluster outlines/centroid edges) -- called after
+	 * painters/edges, still inside the pan/zoom transform so additional drawing
+	 * stays aligned with node positions. Empty by default.
 	 */
 	protected void paintAdditional(Graphics2D g2) {
 	}
 
 	/**
 	 * Draws each aspect's force as an arrow per node (translucent for the raw
-	 * force, opaque/scaled-by-weight for the force actually applied) -- the
-	 * same debug overlay javagl's own {@code LayoutPanel.paintForces} offers,
-	 * toggled via {@link #setShowForces(boolean)}.
+	 * force, opaque/scaled-by-weight for the force actually applied) -- the same
+	 * debug overlay javagl's own {@code LayoutPanel.paintForces} offers, toggled
+	 * via {@link #setShowForces(boolean)}.
 	 *
 	 * <p>
-	 * Overridden (rather than inherited as-is) because the base
-	 * implementation scales positions/forces by {@code
-	 * Math.min(getWidth(), getHeight())}, assuming a {@code [0,1]}-normalized
-	 * world -- {@code NodeLinkDiagram} positions/forces are already in world
-	 * units (matching node positions directly), and this method runs inside
-	 * the pan/zoom transform already applied by {@link #paintComponent}, so
-	 * no additional scaling is needed or correct here.
+	 * Overridden (rather than inherited as-is) because the base implementation
+	 * scales positions/forces by {@code
+	 * Math.min(getWidth(), getHeight())}, assuming a {@code [0,1]}-normalized world
+	 * -- {@code NodeLinkDiagram} positions/forces are already in world units
+	 * (matching node positions directly), and this method runs inside the pan/zoom
+	 * transform already applied by {@link #paintComponent}, so no additional
+	 * scaling is needed or correct here.
 	 * </p>
 	 */
 	@Override
@@ -1132,7 +1195,10 @@ public class NodeLinkDiagram<T> extends PainterLayoutPanel implements IClickSele
 		}
 	}
 
-	/** Zooms by the given factor (>1 zooms in, <1 zooms out), centered on the given screen point. */
+	/**
+	 * Zooms by the given factor (>1 zooms in, <1 zooms out), centered on the given
+	 * screen point.
+	 */
 	public void zoomBy(double factor, Point screenCenter) {
 		double newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoomScale * factor));
 		if (newScale == zoomScale)
