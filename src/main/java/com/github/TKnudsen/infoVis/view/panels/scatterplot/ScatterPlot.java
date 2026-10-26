@@ -140,6 +140,7 @@ public class ScatterPlot<T> extends AbstractScatterPlotPanel<T> implements IRect
 
 		this.scatterPlotPainter.setXPositionEncodingFunction(getXPositionEncodingFunction());
 		this.scatterPlotPainter.setYPositionEncodingFunction(getYPositionEncodingFunction());
+		firePropertyChange("worldPositionMappings", null, new Object());
 	}
 
 	@Override

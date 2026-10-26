@@ -7,7 +7,6 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
@@ -71,15 +70,19 @@ public class DisplayToolsTester {
 			protected void paintComponent(Graphics g) {
 				super.paintComponent(g);
 
-				Graphics2D g2 = (Graphics2D) g;
-				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-				g2.setColor(Color.DARK_GRAY);
-				g2.setStroke(new BasicStroke(1.5f));
+				Graphics2D g2 = (Graphics2D) g.create();
+				try {
+					DisplayTools.setRenderingHintsForQuality(g2);
+					g2.setColor(Color.DARK_GRAY);
+					g2.setStroke(new BasicStroke(1.5f));
 
-				int padding = 12;
-				Rectangle2D bounds = new Rectangle2D.Double(padding, padding, getWidth() - 2 * padding,
-						getHeight() - 2 * padding);
-				demo.accept(g2, bounds);
+					int padding = 12;
+					Rectangle2D bounds = new Rectangle2D.Double(padding, padding, getWidth() - 2 * padding,
+							getHeight() - 2 * padding);
+					demo.accept(g2, bounds);
+				} finally {
+					g2.dispose();
+				}
 			}
 		};
 		canvas.setPreferredSize(new Dimension(160, 160));

@@ -49,6 +49,23 @@ public class ButterflyShapeGenerator {
 	 *         points are given
 	 */
 	public static Path2D generateButterflyHullShape(List<? extends Point2D> points, int depth, double recovery) {
+		return generateButterflyHullShape(points, depth, recovery, 0);
+	}
+
+	/**
+	 * Generates an outline with additional inward curvature toward the sample centroid.
+	 * Pull affects quadratic control points after refinement, preserving segment endpoints.
+	 * @param points point cloud
+	 * @param depth refinement depth
+	 * @param recovery area-recovery threshold
+	 * @param inwardPull control-point interpolation toward the cloud center, from zero to one
+	 * @return curved outline, or null for fewer than three hull vertices
+	 */
+	public static Path2D generateButterflyHullShape(List<? extends Point2D> points, int depth, double recovery,
+			double inwardPull) {
+		if (!Double.isFinite(inwardPull) || inwardPull < 0 || inwardPull > 1) {
+			throw new IllegalArgumentException("Inward pull must be between zero and one.");
+		}
 		if (points == null)
 			return null;
 
@@ -78,10 +95,10 @@ public class ButterflyShapeGenerator {
 			refineSegment(segment, segmentLine, center, pointList, 0, depth, areaThreshold, curveSegments);
 		}
 
-		return toPath(curveSegments);
+		return toPath(curveSegments, center, inwardPull);
 	}
 
-	private static Path2D toPath(List<Point2D[]> curveSegments) {
+	private static Path2D toPath(List<Point2D[]> curveSegments, Point2D center, double inwardPull) {
 		if (curveSegments.isEmpty())
 			return null;
 
@@ -89,8 +106,11 @@ public class ButterflyShapeGenerator {
 		Point2D start = curveSegments.get(0)[0];
 		path.moveTo(start.getX(), start.getY());
 
-		for (Point2D[] segment : curveSegments)
-			path.quadTo(segment[1].getX(), segment[1].getY(), segment[2].getX(), segment[2].getY());
+		for (Point2D[] segment : curveSegments) {
+			double controlX = segment[1].getX() + inwardPull * (center.getX() - segment[1].getX());
+			double controlY = segment[1].getY() + inwardPull * (center.getY() - segment[1].getY());
+			path.quadTo(controlX, controlY, segment[2].getX(), segment[2].getY());
+		}
 
 		path.closePath();
 		return path;

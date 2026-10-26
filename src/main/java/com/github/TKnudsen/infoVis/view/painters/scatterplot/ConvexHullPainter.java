@@ -83,6 +83,27 @@ public class ConvexHullPainter<T, G> extends ChartPainter {
 		initializePositionEncodingFunctions();
 	}
 
+	/**
+	 * Creates hulls with explicit world-to-screen mappings shared with another view.
+	 * The mappings' pixel ranges are updated by {@link #setRectangle(Rectangle2D)};
+	 * supply dedicated instances rather than mappings owned by a different painter.
+	 * @param data grouped data
+	 * @param groupMapping group identity; null excludes an element
+	 * @param worldPositionMappingX world x coordinate
+	 * @param worldPositionMappingY world y coordinate
+	 * @param groupColorMapping group paint
+	 * @param xEncoding explicit x domain and axis orientation
+	 * @param yEncoding explicit y domain and axis orientation
+	 */
+	public ConvexHullPainter(List<T> data, Function<? super T, ? extends G> groupMapping,
+			Function<? super T, Double> worldPositionMappingX, Function<? super T, Double> worldPositionMappingY,
+			Function<? super G, ? extends Paint> groupColorMapping, IPositionEncodingFunction xEncoding,
+			IPositionEncodingFunction yEncoding) {
+		this(data, groupMapping, worldPositionMappingX, worldPositionMappingY, groupColorMapping);
+		xPositionEncodingFunction = java.util.Objects.requireNonNull(xEncoding);
+		yPositionEncodingFunction = java.util.Objects.requireNonNull(yEncoding);
+	}
+
 	private void initializePositionEncodingFunctions() {
 		this.xPositionEncodingFunction = PositionEncodingFunctions.createPositionEncodingFunctionTolerant(data,
 				worldPositionMappingX, 0d, 1d, false, getClass().getSimpleName() + " (x-axis)");

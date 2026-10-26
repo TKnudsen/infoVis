@@ -46,7 +46,7 @@ import de.javagl.selection.SelectionModels;
  * </p>
  *
  * @param <T> the type of a leaf's underlying item, e.g. a {@code File}
- * @version 1.02
+ * @version 1.03
  * @since 2026
  */
 public class TreemapPanel<T> extends InfoVisChartPanel {
@@ -122,7 +122,11 @@ public class TreemapPanel<T> extends InfoVisChartPanel {
 		addMouseWheelListener(event -> {
 			if (!zoomEnabled || treemapPainter.getRectangle() == null
 					|| !treemapPainter.getRectangle().contains(event.getPoint())) return;
-			zoomAt(Math.pow(1.15, -event.getPreciseWheelRotation()), event.getPoint());
+			double factor = Math.pow(1.15, -event.getPreciseWheelRotation());
+			if (event.getPreciseWheelRotation() > 0 && zoomFactor == 1 && canGoUp())
+				zoomOutToParent(factor, event.getPoint());
+			else
+				zoomAt(factor, event.getPoint());
 			event.consume();
 		});
 		MouseAdapter pan = new MouseAdapter() {
@@ -152,7 +156,8 @@ public class TreemapPanel<T> extends InfoVisChartPanel {
 	}
 
 	/**
-	 * Enables wheel zoom and right- or middle-button drag panning. Disabled by default to retain
+	 * Enables wheel zoom and right- or middle-button drag panning. Wheel zoom-out
+	 * at minimum magnification reveals the parent hierarchy level. Disabled by default to retain
 	 * existing embedding behavior. Disabling restores the full view. Call on EDT.
 	 */
 	public void setZoomEnabled(boolean enabled) {
@@ -183,6 +188,29 @@ public class TreemapPanel<T> extends InfoVisChartPanel {
 		double ratio = zoomFactor / old;
 		panX = anchor.getX() - (anchor.getX() - panX) * ratio;
 		panY = anchor.getY() - (anchor.getY() - panY) * ratio;
+		applyViewport();
+		firePropertyChange("zoomFactor", old, zoomFactor);
+	}
+
+
+	/** Reveals parent context while keeping the former scope near the cursor. */
+	private void zoomOutToParent(double factor, Point2D anchor) {
+		TreemapNode<T> previousRoot = displayRoot;
+		Rectangle2D previousBounds = previousRoot.getBounds();
+		double relativeX = previousBounds == null || previousBounds.getWidth() <= 0 ? 0.5
+				: (anchor.getX() - previousBounds.getX()) / previousBounds.getWidth();
+		double relativeY = previousBounds == null || previousBounds.getHeight() <= 0 ? 0.5
+				: (anchor.getY() - previousBounds.getY()) / previousBounds.getHeight();
+		showNode(previousRoot.getParent());
+		Rectangle2D viewport = treemapPainter.getRectangle();
+		Rectangle2D bounds = previousRoot.getBounds();
+		if (viewport == null || bounds == null || bounds.isEmpty()) return;
+		// Frame the former region in its new layout, then expose surrounding context.
+		double fit = Math.min(viewport.getWidth() / bounds.getWidth(), viewport.getHeight() / bounds.getHeight());
+		double old = zoomFactor;
+		zoomFactor = Math.max(1, Math.min(MAX_ZOOM, fit * factor));
+		panX = anchor.getX() - zoomFactor * (bounds.getX() + relativeX * bounds.getWidth());
+		panY = anchor.getY() - zoomFactor * (bounds.getY() + relativeY * bounds.getHeight());
 		applyViewport();
 		firePropertyChange("zoomFactor", old, zoomFactor);
 	}
