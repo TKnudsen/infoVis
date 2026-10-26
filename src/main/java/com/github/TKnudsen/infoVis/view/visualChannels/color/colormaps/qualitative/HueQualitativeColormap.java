@@ -27,6 +27,10 @@ public class HueQualitativeColormap extends AbstractQualitativeColorMap {
 	public HueQualitativeColormap(int brightness, int saturation) {
 		this.brightness = brightness;
 		this.saturation = saturation;
+		// The superclass constructor already ran setColors() before these fields
+		// were assigned (so it produced an all-black ramp from brightness 0);
+		// rebuild the colors now that brightness and saturation are set.
+		setColors();
 	}
 
 	@Override
@@ -44,7 +48,7 @@ public class HueQualitativeColormap extends AbstractQualitativeColorMap {
 
 	@Override
 	protected void setColors() {
-		this.colors = getColorArray(355, saturation, brightness);
+		this.colors = getColorArray(355, brightness, saturation);
 	}
 
 	public static Color[] getColorArray(int number, int bright, int sat) {

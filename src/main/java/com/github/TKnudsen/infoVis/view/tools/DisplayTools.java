@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Paint;
+import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
@@ -13,10 +14,14 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.Map;
 import java.util.Objects;
 
 /**
  * Drawing helpers for Java2D geometry and temporary graphics-state handling.
+ * Float coordinates are the primary API for fractional geometry. Integer
+ * primitives remain available; deprecated double overloads preserve their
+ * existing implementations for callers that still require them.
  *
  * <p>
  * Most drawing helpers return without drawing when the graphics context is null;
@@ -25,7 +30,7 @@ import java.util.Objects;
  * with IllegalArgumentException before changing state or drawing.
  * </p>
  *
- * @version 2.08
+ * @version 2.12
  * @since 2016
  */
 public class DisplayTools {
@@ -101,7 +106,7 @@ public class DisplayTools {
 	 * @param g2       the Graphics2D context; null produces no drawing
 	 * @param centerX  center x-coordinate
 	 * @param centerY  center y-coordinate
-	 * @param diameter circle diameter, not radius; values <= 0 default to 1
+	 * @param diameter circle diameter, not radius; non-positive values default to 1
 	 * @param fill     true to fill the circle, false to draw its outline
 	 */
 	public static void drawCircle(Graphics2D g2, float centerX, float centerY, float diameter, boolean fill) {
@@ -156,9 +161,11 @@ public class DisplayTools {
 	 * @param g2      the Graphics2D context (non-null)
 	 * @param centerX the x-coordinate of the point center
 	 * @param centerY the y-coordinate of the point center
-	 * @param radius  the radius in pixels (values <= 0 default to 1)
+	 * @param radius  the radius in pixels (non-positive values default to 1)
 	 * @param fill    true to fill the circle, false to draw only the outline
+	 * @deprecated use {@link #drawPoint(Graphics2D, float, float, float, boolean)} for float geometry.
 	 */
+	@Deprecated
 	public static void drawPoint(Graphics2D g2, double centerX, double centerY, double radius, boolean fill) {
 		if (g2 == null)
 			return;
@@ -184,13 +191,12 @@ public class DisplayTools {
 	 * drawing; for high-volume rendering, manage the paint outside the loop and
 	 * call the paint-less variant instead.
 	 * 
-	 * @deprecated try to use the variant that does not handle color here. That can
-	 *             be faster and typically color is better handled outside anyways.
+	 * @deprecated use the float-coordinate overload; for bulk drawing manage paint outside the loop.
 	 *
 	 * @param g2      the Graphics2D context (non-null)
 	 * @param centerX the x-coordinate of the point center
 	 * @param centerY the y-coordinate of the point center
-	 * @param radius  the radius in pixels (values <= 0 default to 1)
+	 * @param radius  the radius in pixels (non-positive values default to 1)
 	 * @param paint   the paint to use for this point
 	 * @param fill    true to fill the circle, false to draw only the outline
 	 */
@@ -619,7 +625,9 @@ public class DisplayTools {
 	 * @param yPoints array of y coordinates (non-null, same length as xPoints)
 	 * @param closed  if true, closes the polygon automatically
 	 * @param fill    if true, fills instead of drawing the outline
+	 * @deprecated use {@link #drawPath(Graphics2D, float[], float[], boolean, boolean)} for float geometry.
 	 */
+	@Deprecated
 	public static void drawPath(Graphics2D g2, double[] xPoints, double[] yPoints, boolean closed, boolean fill) {
 		if (g2 == null || xPoints == null || yPoints == null)
 			return;
@@ -689,7 +697,9 @@ public class DisplayTools {
 	 * @param surroundStroke outline stroke (may be {@code null})
 	 * @param surroundColor  outline paint; {@code null} retains the current paint, including
 	 *                       the background paint if a fill was requested
+	 * @deprecated use {@link #drawCube(Graphics2D, Rectangle2D, float, float, Paint, Stroke, Paint)} for float geometry.
 	 */
+	@Deprecated
 	public static void drawCube(Graphics2D g2, Rectangle2D rect, double xArc, double yArc, Paint background,
 			Stroke surroundStroke, Paint surroundColor) {
 		if (g2 == null || rect == null)
@@ -827,7 +837,9 @@ public class DisplayTools {
 	 * @param x     the x-coordinate of the rotation anchor
 	 * @param y     the y-coordinate of the rotation anchor
 	 * @param angle the rotation angle in radians
+	 * @deprecated use {@link #drawRotatedString(Graphics2D, String, float, float, float)} for float geometry.
 	 */
+	@Deprecated
 	public static void drawRotatedString(Graphics2D g2, String text, float x, float y, double angle) {
 		if (g2 == null || text == null || text.isEmpty())
 			return;
@@ -895,7 +907,8 @@ public class DisplayTools {
 	 * The shape is built pointing in the positive-x direction (right) and then
 	 * rotated in place around its tip by {@code angleDegrees} (clockwise, screen
 	 * coordinates). Fills using the current paint of {@code g2}. For a custom
-	 * stroke, the arrowhead inset uses a nominal width of one pixel.
+	 * stroke, the arrowhead inset uses a nominal width of one pixel. All control
+	 * points share one sine/cosine pair and use single-precision path storage.
 	 * </p>
 	 *
 	 * @param g2           the Graphics2D context (non-null)
@@ -910,40 +923,13 @@ public class DisplayTools {
 	 */
 	public static void drawArrow(Graphics2D g2, float x, float y, float arrowLength, float arrowRatio,
 			float angleDegrees) {
-		if (g2 == null)
+		if (g2 == null) {
 			return;
+		}
 		requireArrowGeometry(arrowLength, arrowRatio);
-
-		final float waistFactor = 0.5f;
-
-		Stroke stroke = g2.getStroke();
-		float lineWidth = stroke instanceof BasicStroke ? ((BasicStroke) stroke).getLineWidth() : 1f;
-		float tipInset = x - lineWidth * 0.5f / arrowRatio;
-
-		float waistX = x - arrowLength * 0.5f;
-		float waistOffsetY = arrowRatio * arrowLength * 0.5f * waistFactor;
-		float arrowWidth = arrowRatio * arrowLength;
-
-		float tailX = tipInset - arrowLength;
-		float tailTopY = y - arrowWidth;
-		float tailBottomY = y + arrowWidth;
-		float pinchX = tipInset - arrowLength * 0.75f;
-
-		double[] tailTop = rotateAroundPoint(tailX, tailTopY, x, y, angleDegrees);
-		double[] tip = rotateAroundPoint(x, y, x, y, angleDegrees);
-		double[] waistTop = rotateAroundPoint(waistX, y - waistOffsetY, x, y, angleDegrees);
-		double[] tailBottom = rotateAroundPoint(tailX, tailBottomY, x, y, angleDegrees);
-		double[] waistBottom = rotateAroundPoint(waistX, y + waistOffsetY, x, y, angleDegrees);
-		double[] pinch = rotateAroundPoint(pinchX, y, x, y, angleDegrees);
-
-		Path2D.Float path = new Path2D.Float();
-		path.moveTo(tailTop[0], tailTop[1]);
-		path.quadTo(waistTop[0], waistTop[1], tip[0], tip[1]);
-		path.quadTo(waistBottom[0], waistBottom[1], tailBottom[0], tailBottom[1]);
-		path.lineTo(pinch[0], pinch[1]);
-		path.lineTo(tailTop[0], tailTop[1]);
-
-		g2.fill(path);
+		float cosine = (float) Math.cos(Math.toRadians(angleDegrees));
+		float sine = (float) Math.sin(Math.toRadians(angleDegrees));
+		fillArrowHead(g2, x, y, arrowLength, arrowRatio, cosine, sine);
 	}
 
 	/**
@@ -965,16 +951,16 @@ public class DisplayTools {
 	 */
 	public static void drawArrow(Graphics2D g2, float x, float y, float arrowLength, float arrowRatio,
 			float angleDegrees, float shaftLength) {
-		if (g2 == null)
+		if (g2 == null) {
 			return;
+		}
 		requireArrowGeometry(arrowLength, arrowRatio);
-
-		double angleRad = Math.toRadians(angleDegrees);
-		float shaftStartX = x - (float) (Math.cos(angleRad) * shaftLength);
-		float shaftStartY = y - (float) (Math.sin(angleRad) * shaftLength);
-
+		float cosine = (float) Math.cos(Math.toRadians(angleDegrees));
+		float sine = (float) Math.sin(Math.toRadians(angleDegrees));
+		float shaftStartX = x - cosine * shaftLength;
+		float shaftStartY = y - sine * shaftLength;
 		drawLine(g2, shaftStartX, shaftStartY, x, y);
-		drawArrow(g2, x, y, arrowLength, arrowRatio, angleDegrees);
+		fillArrowHead(g2, x, y, arrowLength, arrowRatio, cosine, sine);
 	}
 
 	/**
@@ -1039,7 +1025,7 @@ public class DisplayTools {
 			float curveEndX = (float) (x2 + Math.cos(endDirection) * arrowLength);
 			float curveEndY = (float) (y2 + Math.sin(endDirection) * arrowLength);
 
-			Path2D.Float path = new Path2D.Float();
+			Path2D.Float path = new Path2D.Float(Path2D.WIND_NON_ZERO, 3);
 			path.moveTo(x1, y1);
 			path.quadTo(controlX, controlY, curveEndX, curveEndY);
 			g2.draw(path);
@@ -1059,13 +1045,396 @@ public class DisplayTools {
 	}
 
 	/**
-	 * Rotates the point {@code (px, py)} around the center {@code (cx, cy)} by
-	 * {@code angleDegrees}, preserving the distance between the two points.
+	 * Fills an arrowhead using one supplied direction for all control points.
+	 * Coordinates are stored as floats. Capacity covers all five path segments
+	 * without growing the coordinate buffer; no temporary point arrays are used.
 	 */
-	private static double[] rotateAroundPoint(double px, double py, double cx, double cy, double angleDegrees) {
-		double radius = Math.hypot(px - cx, py - cy);
-		double angle = Math.toRadians(angleDegrees) + Math.atan2(py - cy, px - cx);
-		return new double[] { cx + radius * Math.cos(angle), cy + radius * Math.sin(angle) };
+	private static void fillArrowHead(Graphics2D g2, float x, float y, float length, float ratio,
+			float cosine, float sine) {
+		Stroke stroke = g2.getStroke();
+		float lineWidth = stroke instanceof BasicStroke ? ((BasicStroke) stroke).getLineWidth() : 1f;
+		float inset = x - lineWidth * 0.5f / ratio;
+		float waistX = (x - length * 0.5f) - x;
+		float waistOffset = ratio * length * 0.25f;
+		float width = ratio * length;
+		float tailX = (inset - length) - x;
+		float tailTopY = (y - width) - y;
+		float tailBottomY = (y + width) - y;
+		float waistTopY = (y - waistOffset) - y;
+		float waistBottomY = (y + waistOffset) - y;
+		float pinchX = (inset - length * 0.75f) - x;
+		float tailTopX = x + tailX * cosine - tailTopY * sine;
+		float rotatedTailTopY = y + tailX * sine + tailTopY * cosine;
+
+		Path2D.Float path = new Path2D.Float(Path2D.WIND_NON_ZERO, 8);
+		path.moveTo(tailTopX, rotatedTailTopY);
+		path.quadTo(x + waistX * cosine - waistTopY * sine,
+				y + waistX * sine + waistTopY * cosine, x, y);
+		path.quadTo(x + waistX * cosine - waistBottomY * sine,
+				y + waistX * sine + waistBottomY * cosine,
+				x + tailX * cosine - tailBottomY * sine,
+				y + tailX * sine + tailBottomY * cosine);
+		path.lineTo(x + pinchX * cosine, y + pinchX * sine);
+		path.lineTo(tailTopX, rotatedTailTopY);
+		g2.fill(path);
+	}
+
+
+
+	/**
+	 * Draws a circle using float geometry and the current paint and stroke.
+	 * The size parameter is a radius, matching the double point overload.
+	 * Use drawCircle when supplying a diameter.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param centerX center x-coordinate
+	 * @param centerY center y-coordinate
+	 * @param radius radius in pixels; non-positive values default to 1
+	 * @param fill true to fill, false to draw the outline
+	 */
+	public static void drawPoint(Graphics2D g2, float centerX, float centerY, float radius, boolean fill) {
+		if (g2 == null) {
+			return;
+		}
+		if (radius <= 0f) {
+			radius = 1f;
+		}
+		drawCircle(g2, centerX, centerY, radius * 2f, fill);
+	}
+
+	/**
+	 * Draws a float-coordinate point with temporary paint. Restores paint even
+	 * when rendering fails. For bulk rendering, set paint outside the loop.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param centerX center x-coordinate
+	 * @param centerY center y-coordinate
+	 * @param radius radius in pixels; non-positive values default to 1
+	 * @param paint temporary paint; null retains the current paint
+	 * @param fill true to fill, false to draw the outline
+	 */
+	public static void drawPoint(Graphics2D g2, float centerX, float centerY, float radius, Paint paint,
+			boolean fill) {
+		if (g2 == null) {
+			return;
+		}
+		Paint oldPaint = g2.getPaint();
+		try {
+			if (paint != null) {
+				g2.setPaint(paint);
+			}
+			drawPoint(g2, centerX, centerY, radius, fill);
+		} finally {
+			g2.setPaint(oldPaint);
+		}
+	}
+
+	/**
+	 * Draws a float-coordinate line with temporary stroke width and paint,
+	 * without boxing coordinates. Restores paint and stroke after rendering.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param x1 start x-coordinate
+	 * @param y1 start y-coordinate
+	 * @param x2 end x-coordinate
+	 * @param y2 end y-coordinate
+	 * @param strokeWidth outline width, passed to BasicStrokeTools
+	 * @param paint temporary paint; null retains the current paint
+	 */
+	public static void drawLine(Graphics2D g2, float x1, float y1, float x2, float y2, float strokeWidth,
+			Paint paint) {
+		if (g2 == null) {
+			return;
+		}
+		drawLine(g2, x1, y1, x2, y2, BasicStrokeTools.get(strokeWidth), paint);
+	}
+
+	/**
+	 * Draws or fills a path using single-precision coordinate storage and the
+	 * current paint and stroke. Fill does not also draw an outline. A fill
+	 * implicitly closes the path. The common array prefix is used; fewer than two
+	 * points produce no drawing. No coordinate conversion arrays are created.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param xPoints x coordinates; null produces no drawing
+	 * @param yPoints y coordinates; null produces no drawing
+	 * @param closed true to close the outline
+	 * @param fill true to fill, false to draw the outline
+	 */
+	public static void drawPath(Graphics2D g2, float[] xPoints, float[] yPoints, boolean closed, boolean fill) {
+		if (g2 == null || xPoints == null || yPoints == null) {
+			return;
+		}
+		int count = Math.min(xPoints.length, yPoints.length);
+		if (count < 2) {
+			return;
+		}
+		Path2D.Float path = new Path2D.Float(Path2D.WIND_EVEN_ODD, count);
+		path.moveTo(xPoints[0], yPoints[0]);
+		for (int i = 1; i < count; i++) {
+			path.lineTo(xPoints[i], yPoints[i]);
+		}
+		if (closed) {
+			path.closePath();
+		}
+		if (fill) {
+			g2.fill(path);
+		} else {
+			g2.draw(path);
+		}
+	}
+
+	/**
+	 * Draws an open polyline with the current paint and stroke. Uses the common
+	 * prefix when coordinate arrays differ in length; fewer than two points
+	 * produce no drawing. This connects points with straight segments.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param xPoints x coordinates; null produces no drawing
+	 * @param yPoints y coordinates; null produces no drawing
+	 */
+	public static void drawPolyline(Graphics2D g2, float[] xPoints, float[] yPoints) {
+		drawPath(g2, xPoints, yPoints, false, false);
+	}
+
+	/**
+	 * Draws a rectangle outline using float geometry and the current state.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param x top-left x-coordinate
+	 * @param y top-left y-coordinate
+	 * @param width rectangle width
+	 * @param height rectangle height
+	 */
+	public static void drawRectangle(Graphics2D g2, float x, float y, float width, float height) {
+		if (g2 != null) {
+			g2.draw(new Rectangle2D.Float(x, y, width, height));
+		}
+	}
+
+	/**
+	 * Fills a rectangle using float geometry and the current paint.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param x top-left x-coordinate
+	 * @param y top-left y-coordinate
+	 * @param width rectangle width
+	 * @param height rectangle height
+	 */
+	public static void fillRectangle(Graphics2D g2, float x, float y, float width, float height) {
+		if (g2 != null) {
+			g2.fill(new Rectangle2D.Float(x, y, width, height));
+		}
+	}
+
+	/**
+	 * Draws a rounded rectangle with float geometry, an optional fill and an
+	 * outline. Bounds are converted to float at this API boundary. Reuses a
+	 * thread-local shape and restores paint and stroke even if rendering fails.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param rect rectangle bounds; null produces no drawing
+	 * @param xArc horizontal corner arc width
+	 * @param yArc vertical corner arc height
+	 * @param background fill paint; null skips the fill
+	 * @param surroundStroke outline stroke; null retains the current stroke
+	 * @param surroundColor outline paint; null retains the paint after filling
+	 */
+	public static void drawCube(Graphics2D g2, Rectangle2D rect, float xArc, float yArc, Paint background,
+			Stroke surroundStroke, Paint surroundColor) {
+		if (g2 == null || rect == null) {
+			return;
+		}
+		RoundRectangle2D.Float shape = THREAD_LOCAL_FLOAT_ROUND_RECT.get();
+		shape.setRoundRect((float) rect.getX(), (float) rect.getY(), (float) rect.getWidth(),
+				(float) rect.getHeight(), xArc, yArc);
+		drawRoundedShape(g2, shape, background, surroundStroke, surroundColor);
+	}
+
+	private static final ThreadLocal<RoundRectangle2D.Float> THREAD_LOCAL_FLOAT_ROUND_RECT = ThreadLocal
+			.withInitial(RoundRectangle2D.Float::new);
+
+	/**
+	 * Draws a float-coordinate rounded outline with an optional fill. Restores
+	 * paint and stroke even if rendering fails.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param x top-left x-coordinate
+	 * @param y top-left y-coordinate
+	 * @param width rectangle width
+	 * @param height rectangle height
+	 * @param arcWidth horizontal corner arc width
+	 * @param arcHeight vertical corner arc height
+	 * @param paint fill and outline paint; null retains the current paint
+	 * @param fill true to fill before drawing the outline
+	 * @param stroke outline stroke; null retains the current stroke
+	 */
+	public static void drawRoundRect(Graphics2D g2, float x, float y, float width, float height,
+			float arcWidth, float arcHeight, Paint paint, boolean fill, Stroke stroke) {
+		if (g2 == null) {
+			return;
+		}
+		RoundRectangle2D.Float shape = new RoundRectangle2D.Float(x, y, width, height, arcWidth, arcHeight);
+		Paint oldPaint = g2.getPaint();
+		Stroke oldStroke = g2.getStroke();
+		try {
+			if (paint != null) {
+				g2.setPaint(paint);
+			}
+			if (stroke != null) {
+				g2.setStroke(stroke);
+			}
+			if (fill) {
+				g2.fill(shape);
+			}
+			g2.draw(shape);
+		} finally {
+			g2.setPaint(oldPaint);
+			g2.setStroke(oldStroke);
+		}
+	}
+
+	private static void drawRoundedShape(Graphics2D g2, RoundRectangle2D.Float shape, Paint background,
+			Stroke surroundStroke, Paint surroundColor) {
+		Paint oldPaint = g2.getPaint();
+		Stroke oldStroke = g2.getStroke();
+		try {
+			if (background != null) {
+				g2.setPaint(background);
+				g2.fill(shape);
+			}
+			if (surroundColor != null) {
+				g2.setPaint(surroundColor);
+			}
+			if (surroundStroke != null) {
+				g2.setStroke(surroundStroke);
+			}
+			g2.draw(shape);
+		} finally {
+			g2.setPaint(oldPaint);
+			g2.setStroke(oldStroke);
+		}
+	}
+
+	/**
+	 * Draws text with a float rotation angle. Java2D receives the angle through
+	 * its double-parameter transform API. Restores the transform after rendering.
+	 *
+	 * @param g2 graphics context; null produces no drawing
+	 * @param text text; null or empty produces no drawing
+	 * @param x rotation anchor x-coordinate
+	 * @param y rotation anchor y-coordinate
+	 * @param angle rotation in radians
+	 */
+	public static void drawRotatedString(Graphics2D g2, String text, float x, float y, float angle) {
+		if (g2 == null || text == null || text.isEmpty()) {
+			return;
+		}
+		if (angle == 0f) {
+			g2.drawString(text, x, y);
+			return;
+		}
+		AffineTransform oldTransform = g2.getTransform();
+		try {
+			g2.rotate(angle, x, y);
+			g2.drawString(text, x, y);
+		} finally {
+			g2.setTransform(oldTransform);
+		}
+	}
+
+
+	private static final Map<RenderingHints.Key, Object> QUALITY_RENDERING_HINTS = Map.of(
+			RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY,
+			RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY,
+			RenderingHints.KEY_COLOR_RENDERING, RenderingHints.VALUE_COLOR_RENDER_QUALITY,
+			RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON,
+			RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON,
+			RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON,
+			RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR,
+			RenderingHints.KEY_DITHERING, RenderingHints.VALUE_DITHER_ENABLE,
+			RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+
+	private static final Map<RenderingHints.Key, Object> SPEED_RENDERING_HINTS = Map.of(
+			RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_SPEED,
+			RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_SPEED,
+			RenderingHints.KEY_COLOR_RENDERING, RenderingHints.VALUE_COLOR_RENDER_SPEED,
+			RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF,
+			RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF,
+			RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_OFF,
+			RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR,
+			RenderingHints.KEY_DITHERING, RenderingHints.VALUE_DITHER_DISABLE,
+			RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_DEFAULT);
+
+	/**
+	 * Applies the recommended quality preset for interactive visualization.
+	 * Enables shape and grayscale text antialiasing, fractional text metrics,
+	 * bilinear image interpolation, quality alpha/color rendering and dithering
+	 * where supported. Pure stroke geometry preserves fractional coordinates.
+	 * Text antialiasing does not assume a particular LCD subpixel layout.
+	 *
+	 * <p>
+	 * Apply once before drawing a view. Changes persist on this context; use a
+	 * child context from Graphics2D.create() and dispose it to scope the changes.
+	 * Unrelated hints, paint, stroke, font, transform, clip and composite are
+	 * untouched. Measure text with the same preset used for drawing, since
+	 * fractional metrics can change text widths. Hints are backend-dependent
+	 * requests. The shared preset map is immutable and reused.
+	 * </p>
+	 *
+	 * @param g2 graphics context; null has no effect
+	 * @see #setRenderingHintsForMaximumQuality(Graphics2D)
+	 */
+	public static void setRenderingHintsForQuality(Graphics2D g2) {
+		if (g2 != null) {
+			g2.addRenderingHints(QUALITY_RENDERING_HINTS);
+		}
+	}
+
+	/**
+	 * Applies quality rendering with bicubic image interpolation. All other
+	 * settings match the recommended quality preset. This retains the existing
+	 * bicubic behavior for callers that explicitly request maximum quality.
+	 *
+	 * <p>
+	 * Prefer setRenderingHintsForQuality for interactive visualization; use this
+	 * preset when bicubic image reconstruction is specifically desired and its
+	 * additional rendering cost is acceptable. Unrelated hints and other graphics
+	 * state are preserved. Backend support and performance vary.
+	 * </p>
+	 *
+	 * @param g2 graphics context; null has no effect
+	 * @see #setRenderingHintsForQuality(Graphics2D)
+	 */
+	public static void setRenderingHintsForMaximumQuality(Graphics2D g2) {
+		if (g2 != null) {
+			setRenderingHintsForQuality(g2);
+			g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+		}
+	}
+
+	/**
+	 * Applies an explicitly low-detail preset while preserving unrelated hints.
+	 * Use only for a workload where measurement justifies its visual trade-offs;
+	 * this is not the recommended default for interactive visualization.
+	 * Disables shape/text antialiasing, fractional text metrics and dithering;
+	 * uses nearest-neighbor image interpolation and requests fast alpha/color
+	 * rendering. Stroke adjustment follows the rendering backend's default policy.
+	 *
+	 * <p>
+	 * Changes persist on this context. Apply once before drawing a view; use a
+	 * child context to scope the changes. Paint, stroke, font, transform, clip and
+	 * composite are untouched. The backend may ignore individual hints, so this
+	 * preset does not guarantee a speed improvement for every surface or workload.
+	 * The shared preset map is immutable and reused.
+	 * </p>
+	 *
+	 * @param g2 graphics context; null has no effect
+	 */
+	public static void setRenderingHintsForMaximumSpeed(Graphics2D g2) {
+		if (g2 != null) {
+			g2.addRenderingHints(SPEED_RENDERING_HINTS);
+		}
 	}
 
 }

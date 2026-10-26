@@ -71,3 +71,61 @@ public class QuickStart {
 ```
 
 `ScatterPlots.createForDoubles(...)` is the simplest of several factory methods in `ScatterPlots` - `create(...)` exposes the general form (custom position/color mapping functions, an explicit `SelectionModel`), and `createForDoublesGPU(...)`/`createGPU(...)` build the JOGL-backed GPU variant for larger point counts.
+
+## Rendering benchmark
+
+The executable DisplayToolsBenchmark measures all public DisplayTools overloads,
+allocation and a representative scene. See [benchmark instructions](docs/display-tools-benchmark.md).
+
+For interactive Java2D views, use `DisplayTools.setRenderingHintsForQuality(g2)`
+for smooth text and geometry with bilinear image interpolation. Explicit bicubic
+and low-detail alternatives are documented in [rendering hints](docs/rendering-hints.md).
+
+
+## Optional scatterplot regression overlay
+
+An existing CPU `ScatterPlot<T>` can receive an ordinary least-squares line
+and annotation without using a specialized panel or subclass:
+
+```java
+var regression = ScatterPlots.addLinearRegression(scatterPlot);
+regression.setDrawAnnotation(true);
+regression.setLineStroke(new BasicStroke(2.0f));
+regression.setVisible(false);
+regression.setVisible(true);
+var result = regression.getResult();
+regression.close(); // Detach the painter and mapping listener.
+```
+
+`ScatterPlotRegression<T>` is the configurable attachment;
+`ScatterPlotRegressionPainter` is a normal `ChartPainter` overlay, and
+`LinearRegressionResult` is its immutable numerical snapshot. The fit uses
+Commons Math OLS with an intercept. The annotation reports slope, intercept,
+R², finite sample count and excluded sample count. R² describes the fitted
+sample, not predictive performance on unseen observations; its sign does not
+express trend direction, so the slope is shown as well. Constant x or too few
+observations yield an unavailable fit; constant y yields an undefined R².
+
+Fitting happens on attachment, explicit `refresh()`, and the panel's
+`setWorldPositionMappings(...)` event. Painting, resizing, selection, axis-range
+changes, zoom and pan never refit. The painter obtains current axis transformations
+when drawing and clips the line to the plot rectangle, with no extrapolation
+beyond the observed x range. Externally mutated observations or stateful mapping
+closures require `regression.refresh()`. Configure attachments on the EDT.
+
+If the display mappings clamp points to percentile bounds, supply original
+values separately, in exactly the same axis units:
+
+```java
+var regression = ScatterPlots.addLinearRegression(scatterPlot, originalX, originalY);
+```
+
+The custom mappings bypass display-only clipping; they must not switch to other
+units or a different rank encoding. Fits use all finite observations supplied by
+the host scatterplot, regardless of selection or current viewport. The factory's
+ordinary data-sanity filtering still applies before attachment.
+
+Run `com.github.TKnudsen.infoVis.view.panels.scatterplot.test.ScatterPlotRegressionTester`
+for a linked four-panel gallery with positive, negative, weak and outlier-heavy
+relationships and independent overlay toggles. Run the regression tests with
+`mvn -o -Djava.awt.headless=true -Dtest=ScatterPlotRegressionTest test`.

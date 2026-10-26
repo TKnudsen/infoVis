@@ -30,6 +30,34 @@ import de.javagl.selection.SelectionModels;
  */
 public class ScatterPlots {
 
+	/**
+	 * Attaches an optional OLS line and fit annotation using the plot's current
+	 * data mappings. Existing plots receive no overlay unless explicitly requested.
+	 *
+	 * @param <T> the observation type
+	 * @param plot the host plot
+	 * @return configurable attachment; close removes the overlay and listener
+	 */
+	public static <T> ScatterPlotRegression<T> addLinearRegression(ScatterPlot<T> plot) {
+		return new ScatterPlotRegression<>(plot, null, null);
+	}
+
+	/**
+	 * Attaches a fit using original-value mappings in the plot's axis units. Use
+	 * this overload when display mappings clamp observations to viewport bounds.
+	 *
+	 * @param <T> the observation type
+	 * @param plot the host plot
+	 * @param originalX original x values, before display-only clipping
+	 * @param originalY original y values, before display-only clipping
+	 * @return configurable, removable attachment
+	 */
+	public static <T> ScatterPlotRegression<T> addLinearRegression(ScatterPlot<T> plot,
+			Function<? super T, Double> originalX, Function<? super T, Double> originalY) {
+		return new ScatterPlotRegression<>(plot, java.util.Objects.requireNonNull(originalX),
+				java.util.Objects.requireNonNull(originalY));
+	}
+
 	private static double SCALE = 0.95;
 	private static double MIN_SIZE = 2.0;
 

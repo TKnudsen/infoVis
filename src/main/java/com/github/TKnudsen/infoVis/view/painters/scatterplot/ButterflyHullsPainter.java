@@ -63,6 +63,7 @@ public class ButterflyHullsPainter<T, G> extends ChartPainter {
 
 	/** area-recovery fraction (0..1) required to accept a refinement; see {@link ButterflyShapeGenerator} */
 	private double recovery = 0.03;
+	private double inwardPull;
 
 	/** alpha used to fill each hull; null disables the fill (outline only) */
 	private Float fillAlpha = 0.15f;
@@ -94,6 +95,27 @@ public class ButterflyHullsPainter<T, G> extends ChartPainter {
 		this.groupColorMapping = groupColorMapping;
 
 		initializePositionEncodingFunctions();
+	}
+
+	/**
+	 * Creates butterfly hulls in an explicit domain shared with an existing view.
+	 * Pixel ranges are updated by {@link #setRectangle(Rectangle2D)}; use dedicated
+	 * encoding instances so this painter does not change another painter's layout.
+	 * @param data grouped point cloud
+	 * @param groupMapping group identity; null excludes an element
+	 * @param worldPositionMappingX world x coordinate
+	 * @param worldPositionMappingY world y coordinate
+	 * @param groupColorMapping group paint
+	 * @param xEncoding explicit x domain and orientation
+	 * @param yEncoding explicit y domain and orientation
+	 */
+	public ButterflyHullsPainter(List<T> data, Function<? super T, ? extends G> groupMapping,
+			Function<? super T, Double> worldPositionMappingX, Function<? super T, Double> worldPositionMappingY,
+			Function<? super G, ? extends Paint> groupColorMapping, IPositionEncodingFunction xEncoding,
+			IPositionEncodingFunction yEncoding) {
+		this(data, groupMapping, worldPositionMappingX, worldPositionMappingY, groupColorMapping);
+		xPositionEncodingFunction = java.util.Objects.requireNonNull(xEncoding);
+		yPositionEncodingFunction = java.util.Objects.requireNonNull(yEncoding);
 	}
 
 	private void initializePositionEncodingFunctions() {
@@ -146,7 +168,7 @@ public class ButterflyHullsPainter<T, G> extends ChartPainter {
 			if (entry.getValue().size() < 3)
 				continue;
 
-			Path2D shape = ButterflyShapeGenerator.generateButterflyHullShape(entry.getValue(), depth, recovery);
+			Path2D shape = ButterflyShapeGenerator.generateButterflyHullShape(entry.getValue(), depth, recovery, inwardPull);
 			if (shape != null)
 				hulls.put(entry.getKey(), shape);
 		}
@@ -205,6 +227,25 @@ public class ButterflyHullsPainter<T, G> extends ChartPainter {
 	public void setRecovery(double recovery) {
 		this.recovery = recovery;
 		recomputeHulls();
+	}
+
+	/** @return additional control-point pull toward the sample-cloud center, from zero to one */
+	public double getInwardPull() {
+		return inwardPull;
+	}
+
+	/**
+	 * Calibrates inward curvature independently of point sampling and refinement depth.
+	 * @param inwardPull zero retains the ordinary butterfly shape; one moves controls to the cloud center
+	 */
+	public void setInwardPull(double inwardPull) {
+		if (!Double.isFinite(inwardPull) || inwardPull < 0 || inwardPull > 1) {
+			throw new IllegalArgumentException("Inward pull must be between zero and one.");
+		}
+		if (this.inwardPull != inwardPull) {
+			this.inwardPull = inwardPull;
+			recomputeHulls();
+		}
 	}
 
 	public Float getFillAlpha() {

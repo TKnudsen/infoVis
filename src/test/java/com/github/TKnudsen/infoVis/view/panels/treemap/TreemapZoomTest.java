@@ -28,7 +28,7 @@ import com.github.TKnudsen.infoVis.view.painters.treemap.TreemapValues;
  * hierarchy resets and stable outline width using real Swing mouse events.
  * </p>
  *
- * @version 1.01
+ * @version 1.02
  * @since 2026
  */
 public class TreemapZoomTest {
@@ -149,6 +149,70 @@ public class TreemapZoomTest {
 			copy.translate(10, 20);
 			assertTrue(panel.getTreemapPainter().getViewTransform().isIdentity());
 		});
+	}
+
+
+	@Test public void wheelAtMinimumRevealsParentContextWithoutChangingSelection() throws Exception {
+		onEdt(() -> {
+			TreemapNode<Integer> root = new TreemapNode<>(null, "root");
+			for (int i = 0; i < 4; i++) {
+				TreemapNode<Integer> folder = new TreemapNode<>(null, "folder-" + i);
+				root.addChild(folder);
+				for (int j = 0; j < 4; j++) folder.addChild(new TreemapNode<>(1, "file-" + j));
+			}
+			TreemapValues.computeValues(root, new TreemapMetric<Integer>() {
+				public double value(Integer item) { return item; }
+				public double aggregate(List<Double> values) { return values.stream().mapToDouble(Double::doubleValue).sum(); }
+			});
+			TreemapPanel<Integer> panel = new TreemapPanel<>(root);
+			panel.setSize(200, 160);
+			panel.getTreemapPainter().setRectangle(new Rectangle2D.Double(0, 0, 200, 160));
+			panel.setZoomEnabled(true);
+			TreemapNode<Integer> folder = root.getChildren().get(0);
+			panel.showNode(folder);
+			TreemapNode<Integer> selected = folder.getChildren().get(0);
+			panel.getSelectionModel().setSelection(List.of(selected));
+			int[] changes = { 0 };
+			panel.setOnDisplayRootChanged(node -> changes[0]++);
+			panel.zoomAt(1.01, new Point(100, 80));
+			wheel(panel, 1, 100, 80);
+			assertSame(folder, panel.getDisplayRoot());
+			assertEquals(1, panel.getZoomFactor(), 0);
+			wheel(panel, 1, 100, 80);
+			assertSame(root, panel.getDisplayRoot());
+			assertEquals(1, changes[0]);
+			assertEquals(java.util.Set.of(selected), panel.getSelectionModel().getSelection());
+			Rectangle2D formerScope = panel.getTreemapPainter().getViewTransform()
+					.createTransformedShape(folder.getBounds()).getBounds2D();
+			assertTrue(formerScope.getWidth() < 200);
+			assertTrue(formerScope.getHeight() < 160);
+			assertEquals(100, formerScope.getCenterX(), 20);
+			assertEquals(80, formerScope.getCenterY(), 20);
+			wheel(panel, 100, 100, 80);
+			assertSame(root, panel.getDisplayRoot());
+			assertEquals(1, panel.getZoomFactor(), 0);
+			wheel(panel, 1, 100, 80);
+			assertSame(root, panel.getDisplayRoot());
+			assertEquals(1, changes[0]);
+		});
+	}
+
+	@Test public void wheelParentNavigationRespectsDisabledZoomAndViewportBounds() throws Exception {
+		onEdt(() -> {
+			var panel = fixture();
+			var leaf = panel.getDisplayRoot().getChildren().get(0);
+			panel.showNode(leaf);
+			wheel(panel, 1, 250, 200);
+			assertSame(leaf, panel.getDisplayRoot());
+			panel.setZoomEnabled(false);
+			wheel(panel, 1, 100, 80);
+			assertSame(leaf, panel.getDisplayRoot());
+		});
+	}
+
+	private static void wheel(TreemapPanel<?> panel, int rotation, int x, int y) {
+		panel.dispatchEvent(new MouseWheelEvent(panel, MouseEvent.MOUSE_WHEEL, 0, 0, x, y,
+				0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 1, rotation));
 	}
 
 	private static TreemapPanel<Integer> fixture() {
