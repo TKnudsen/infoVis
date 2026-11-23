@@ -1,6 +1,9 @@
 package com.github.TKnudsen.infoVis.view.painters.barchart;
 
 import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Paint;
+import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,7 +20,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.y.IYPositionEnco
  * Basic vertical bar chart painter
  * </p>
  *
- * @version 2.04
+ * @version 2.05
  * @since 2016
  */
 public class BarChartVerticalPainter extends BarChartPainter implements IYPositionEncoding {
@@ -91,5 +94,14 @@ public class BarChartVerticalPainter extends BarChartPainter implements IYPositi
 	@Override
 	protected boolean isInvertedAxis() {
 		return true;
+	}
+
+	@Override
+	protected void drawBaseline(Graphics2D g2, double valueAxisPixel) {
+		Rectangle2D rectangle = getChartRectangle();
+		if (rectangle == null)
+			return;
+		// Stroke and paint are set by the base class; a vertical chart draws a horizontal baseline.
+		g2.draw(new Line2D.Double(rectangle.getMinX(), valueAxisPixel, rectangle.getMaxX(), valueAxisPixel));
 	}
 }
