@@ -19,6 +19,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 
 import com.github.TKnudsen.ComplexDataObject.model.tools.MathFunctions;
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
+import com.github.TKnudsen.infoVis.view.panels.QuadraticPanel;
 import com.github.TKnudsen.infoVis.view.painters.bufferedImage.BufferedImagePainter;
 import com.github.TKnudsen.infoVis.view.painters.donutchart.DonutChartPainter;
 import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.CirclePainter;
@@ -32,9 +33,9 @@ import com.github.TKnudsen.infoVis.view.ui.Orientation;
 /**
  * <p>
  * Table cell renderer that formats numeric values and, when the model
- * implements {@link RelativeCellValueProvider}, augments or replaces the
- * cell with a size/color-encoded glyph (rectangle, heat map, dot, donut, bar,
- * or bipolar rectangle).
+ * implements {@link RelativeCellValueProvider}, augments or replaces the cell
+ * with a size/color-encoded glyph (rectangle, heat map, dot, donut, bar, or
+ * bipolar rectangle).
  * </p>
  *
  * @version 1.0
@@ -53,8 +54,8 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 	private Function<Double, Color> valueToColorEncodingFunction;
 
 	/**
-	 * Fill color for NaN/infinite cells -- a flat, neutral, unmistakably
-	 * "not part of the value scale" gray, distinct from anything
+	 * Fill color for NaN/infinite cells -- a flat, neutral, unmistakably "not part
+	 * of the value scale" gray, distinct from anything
 	 * {@link #valueToColorEncodingFunction} would ever produce for a real value.
 	 */
 	private Color missingValueColor = new Color(80, 80, 80);
@@ -145,12 +146,17 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 
 	/**
 	 * 
-	 * @param table          table
-	 * @param component      component
-	 * @param row            row
-	 * @param column         column
-	 * @param glyphPlacement whether or not the component receives an additional
-	 *                       size encoding. otherwise it is replaced.
+	 * @param table
+	 *            table
+	 * @param component
+	 *            component
+	 * @param row
+	 *            row
+	 * @param column
+	 *            column
+	 * @param glyphPlacement
+	 *            whether or not the component receives an additional size encoding.
+	 *            otherwise it is replaced.
 	 * @return the component
 	 */
 	protected Component setRectangleSizeEncoding(JTable table, Component component, int row, int column,
@@ -159,6 +165,9 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 			return component;
 
 		RelativeCellValueProvider model = (RelativeCellValueProvider) table.getModel();
+
+		int availableWidth = table.getColumnModel().getColumn(column).getWidth()
+				- table.getIntercellSpacing().width;
 
 		// convert indices to model indices:
 		column = table.convertColumnIndexToModel(column);
@@ -181,7 +190,7 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 		boolean cellValueMissing = rawValue instanceof Number && (Double.isNaN(((Number) rawValue).doubleValue())
 				|| Double.isInfinite(((Number) rawValue).doubleValue()));
 
-		if (Double.isNaN(relativeSize) && !cellValueMissing)
+		if (Double.isNaN(relativeSize) && !cellValueMissing && glyphType != Glyph.Bipolar)
 			return component;
 
 		JPanel cell = new JPanel(new BorderLayout());
@@ -207,24 +216,39 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 					e.printStackTrace();
 				}
 
-			panel = createRectangleSizeEncodingJPanel(relativeSize, dataColor);
+			// Bipolar scores have an absolute zero; column-relative ranks must
+			// not change their sign or magnitude.
+			double glyphValue = glyphType == Glyph.Bipolar && rawValue instanceof Number
+					? ((Number) rawValue).doubleValue()
+					: relativeSize;
+			panel = createRectangleSizeEncodingJPanel(glyphValue, dataColor);
 		}
 		panel.setBackground(component.getBackground());
 
+		// Show complete numbers or only their glyph, never Swing's ellipsis.
+		if (glyphPlacement != GlyphPlacement.Replace
+				&& availableWidth < panel.getPreferredSize().width + component.getPreferredSize().width)
+			glyphPlacement = GlyphPlacement.Replace;
+
+		// Keep size encodings square and centered even in wide glyph-only cells.
+		QuadraticPanel glyphPanel = new QuadraticPanel(panel);
+		glyphPanel.setPreferredSize(panel.getPreferredSize());
+		glyphPanel.setBackground(component.getBackground());
+
 		switch (glyphPlacement) {
-		case Left:
-			cell.add(component, BorderLayout.CENTER);
-			cell.add(panel, BorderLayout.WEST);
-			break;
-		case Right:
-			cell.add(component, BorderLayout.CENTER);
-			cell.add(panel, BorderLayout.EAST);
-			break;
-		case Replace:
-			cell.add(panel, BorderLayout.CENTER);
-			break;
-		default:
-			cell.add(panel, BorderLayout.CENTER);
+			case Left :
+				cell.add(component, BorderLayout.CENTER);
+				cell.add(glyphPanel, BorderLayout.WEST);
+				break;
+			case Right :
+				cell.add(component, BorderLayout.CENTER);
+				cell.add(glyphPanel, BorderLayout.EAST);
+				break;
+			case Replace :
+				cell.add(glyphPanel, BorderLayout.CENTER);
+				break;
+			default :
+				cell.add(glyphPanel, BorderLayout.CENTER);
 		}
 
 		return cell;
@@ -232,8 +256,10 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 
 	/**
 	 * 
-	 * @param relativeSize relative size
-	 * @param dataColor    the color
+	 * @param relativeSize
+	 *            relative size
+	 * @param dataColor
+	 *            the color
 	 * @return the panel
 	 */
 	protected JPanel createRectangleSizeEncodingJPanel(double relativeSize, Color dataColor) {
@@ -251,98 +277,93 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 			panel.setPreferredSize(new Dimension(24, 16));
 		} else {
 			switch (glyphType) {
-			case Rectangle:
-				RectanglePainter rectanglePainter = new RectanglePainter();
-				rectanglePainter.setDrawOutline(true);
-				rectanglePainter.setBackgroundPaint(Color.MAGENTA);
-				rectanglePainter.setPaint(dataColor);
+				case Rectangle :
+					RectanglePainter rectanglePainter = new RectanglePainter();
+					rectanglePainter.setDrawOutline(true);
+					rectanglePainter.setBackgroundPaint(Color.MAGENTA);
+					rectanglePainter.setPaint(dataColor);
 
-				chartPanel = new SizeEncodingChartPanel(rectanglePainter, relativeSize);
+					chartPanel = new SizeEncodingChartPanel(rectanglePainter, relativeSize);
 
-				panel.setPreferredSize(new Dimension(16, 16));
-				break;
-			case HeatMap:
-				RectanglePainter heatMapCellPainter = new RectanglePainter();
-				heatMapCellPainter.setDrawOutline(true);
-				heatMapCellPainter.setPaint(dataColor);
+					panel.setPreferredSize(new Dimension(16, 16));
+					break;
+				case HeatMap :
+					RectanglePainter heatMapCellPainter = new RectanglePainter();
+					heatMapCellPainter.setDrawOutline(true);
+					heatMapCellPainter.setPaint(dataColor);
 
-				chartPanel = new TableCellChartPanel(heatMapCellPainter);
+					chartPanel = new TableCellChartPanel(heatMapCellPainter);
 
-				panel.setPreferredSize(new Dimension(16, 16));
-				break;
-			case Dot:
-				CirclePainter circlePainter = new CirclePainter();
-				circlePainter.setDrawOutline(false);
-				circlePainter.setBackgroundPaint(null);
+					panel.setPreferredSize(new Dimension(16, 16));
+					break;
+				case Dot :
+					CirclePainter circlePainter = new CirclePainter();
+					circlePainter.setDrawOutline(false);
+					circlePainter.setBackgroundPaint(null);
 
-				if (relativeSize >= 0)
-					circlePainter.setPaint(dataColor);// unselectedForeground);
-				else
-					circlePainter.setPaint(unselectedBackground);
+					if (relativeSize >= 0)
+						circlePainter.setPaint(dataColor);// unselectedForeground);
+					else
+						circlePainter.setPaint(unselectedBackground);
 
-				chartPanel = new SizeEncodingChartPanel(circlePainter, Math.abs(relativeSize));
+					chartPanel = new SizeEncodingChartPanel(circlePainter, Math.abs(relativeSize));
 
-				panel.setPreferredSize(new Dimension(16, 16));
-				break;
-			case Donut:
-				// data
-				List<Double> fractions = new ArrayList<Double>();
-				List<Color> colors = new ArrayList<>();
-				fractions.add(relativeSize);
-				colors.add(dataColor);
+					panel.setPreferredSize(new Dimension(16, 16));
+					break;
+				case Donut :
+					// data
+					List<Double> fractions = new ArrayList<Double>();
+					List<Color> colors = new ArrayList<>();
+					fractions.add(relativeSize);
+					colors.add(dataColor);
 
-				fractions.add(1.0 - relativeSize);
-				colors.add(ColorTools.setAlpha(unselectedForeground, 0.1f));
+					fractions.add(1.0 - relativeSize);
+					colors.add(ColorTools.setAlpha(unselectedForeground, 0.1f));
 
-				// painter and panel
-				DonutChartPainter painter = new DonutChartPainter(fractions, colors);
-				painter.setDonutRadiusRelative(0.39);
-				painter.setBackgroundPaint(null);
-				painter.setDrawOutline(true);
-				chartPanel = new TableCellChartPanel(painter);
+					// painter and panel
+					DonutChartPainter painter = new DonutChartPainter(fractions, colors);
+					painter.setDonutRadiusRelative(0.39);
+					painter.setBackgroundPaint(null);
+					painter.setDrawOutline(true);
+					chartPanel = new TableCellChartPanel(painter);
 
-				panel.setPreferredSize(new Dimension(16, 16));
+					panel.setPreferredSize(new Dimension(16, 16));
 
-				break;
-			case HorizontalBar:
-				ScorePainter scorePainterH = new ScorePainter(relativeSize, dataColor, Orientation.HORIZONTAL);
-				scorePainterH.setBackgroundPaint(null);
-				scorePainterH.setDrawOutline(true);
-				chartPanel = new TableCellChartPanel(scorePainterH);
+					break;
+				case HorizontalBar :
+					ScorePainter scorePainterH = new ScorePainter(relativeSize, dataColor, Orientation.HORIZONTAL);
+					scorePainterH.setBackgroundPaint(null);
+					scorePainterH.setDrawOutline(true);
+					chartPanel = new TableCellChartPanel(scorePainterH);
 
-				panel.setPreferredSize(new Dimension(24, 16));
+					panel.setPreferredSize(new Dimension(24, 16));
 
-				break;
-			case VerticalBar:
-				ScorePainter scorePainterV = new ScorePainter(relativeSize, dataColor, Orientation.VERTICAL);
-				scorePainterV.setBackgroundPaint(null);
-				scorePainterV.setDrawOutline(true);
-				chartPanel = new TableCellChartPanel(scorePainterV);
+					break;
+				case VerticalBar :
+					ScorePainter scorePainterV = new ScorePainter(relativeSize, dataColor, Orientation.VERTICAL);
+					scorePainterV.setBackgroundPaint(null);
+					scorePainterV.setDrawOutline(true);
+					chartPanel = new TableCellChartPanel(scorePainterV);
 
-				panel.setPreferredSize(new Dimension(16, 16));
+					panel.setPreferredSize(new Dimension(16, 16));
 
-				break;
-			case Bipolar:
-				RectanglePainter bipolarRectangle = new RectanglePainter();
-				bipolarRectangle.setDrawOutline(true);
-				bipolarRectangle.setBackgroundPaint(null);
-				bipolarRectangle.setPaint(new Color(59, 197, 85));
+					break;
+				case Bipolar :
+					RectanglePainter bipolarRectangle = new RectanglePainter();
+					bipolarRectangle.setDrawOutline(true);
+					bipolarRectangle.setBackgroundPaint(null);
+					bipolarRectangle.setPaint(new Color(59, 197, 85));
 
-				if (relativeSize >= 0.7)
-					chartPanel = new SizeEncodingChartPanel(bipolarRectangle, relativeSize);
-				else if (relativeSize <= 0.3) {
-					chartPanel = new SizeEncodingChartPanel(bipolarRectangle, 1 - relativeSize);
-					bipolarRectangle.setPaint(new Color(181, 75, 160));
-				} else {
-					chartPanel = new SizeEncodingChartPanel(bipolarRectangle, 0.1);
-					bipolarRectangle.setPaint(Color.GRAY);
-				}
-				panel.setPreferredSize(new Dimension(16, 16));
-				break;
+					if (relativeSize < 0)
+						bipolarRectangle.setPaint(new Color(181, 75, 160));
+					// Filled area is proportional to |score|, bounded by the square.
+					chartPanel = new SizeEncodingChartPanel(bipolarRectangle, Math.min(1, Math.abs(relativeSize)));
+					panel.setPreferredSize(new Dimension(16, 16));
+					break;
 
-			default:
-				chartPanel = new TableCellChartPanel(new StringPainter(" "));
-				break;
+				default :
+					chartPanel = new TableCellChartPanel(new StringPainter(" "));
+					break;
 			}
 
 		}
@@ -356,9 +377,9 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 
 	/**
 	 * Same size/shape as a normal glyph cell (see the {@code HeatMap} case in
-	 * {@link #createRectangleSizeEncodingJPanel(double, Color)}), but always a
-	 * flat {@link #missingValueColor} rather than anything derived from a value
-	 * -- there is no meaningful size or hue to encode for NaN/infinite data.
+	 * {@link #createRectangleSizeEncodingJPanel(double, Color)}), but always a flat
+	 * {@link #missingValueColor} rather than anything derived from a value -- there
+	 * is no meaningful size or hue to encode for NaN/infinite data.
 	 */
 	protected JPanel createMissingValueJPanel() {
 		JPanel panel = new JPanel(new GridLayout(1, 1));

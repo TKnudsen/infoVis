@@ -57,7 +57,7 @@ public class SizeEncodingChartPanel extends TableCellChartPanel {
 			}
 		});
 	}
-	
+
 	@Override
 	protected void drawChart(Graphics2D g2) {
 		for (ChartPainter chartPainter : getChartPainters()) {
@@ -66,7 +66,7 @@ public class SizeEncodingChartPanel extends TableCellChartPanel {
 			// special line: adjust rectangle if different
 			Rectangle2D rect = calculateRectanglePainterRectangle(painter.isDrawOutline());
 
-			if (rectOld == null || rectOld.equals(rect)) {
+			if (rectOld == null || !rectOld.equals(rect)) {
 				chartPainter.setRectangle(rect);
 				rectOld = rect;
 			}
