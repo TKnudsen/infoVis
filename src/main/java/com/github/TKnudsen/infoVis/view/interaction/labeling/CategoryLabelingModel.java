@@ -192,7 +192,9 @@ public abstract class CategoryLabelingModel implements Function<String, String> 
 			// System.out.println(rawCategoryies);
 
 			SortedSet<String> raws = new TreeSet<>(rawCategoryies.getAttributes());
-			// raws.remove("ID");
+			// Drop the ComplexDataObject's own bookkeeping attributes so they are never offered as
+			// raw categories to label (ID in particular is the object identity, not a category).
+			raws.remove("ID");
 			raws.remove("Description");
 			raws.remove("Name");
 
