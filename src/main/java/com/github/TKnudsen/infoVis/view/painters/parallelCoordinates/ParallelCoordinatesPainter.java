@@ -50,12 +50,20 @@ import com.github.TKnudsen.infoVis.view.visualChannels.size.impl.ConstantSizeEnc
  * are mapped into the visual space.
  * </p>
  *
- * @version 1.05
+ * @version 1.06
  * @since 2018
  */
 public class ParallelCoordinatesPainter<T> extends ChartPainter
-		implements IXPositionEncoding, ISizeEncoding<T>, IColorEncoding<T>, IRectangleSelection<T>, IShapeSelection<T>,
-		IClickSelection<T>, ISelectionVisualizer<T>, ITooltip, IOverplottingMitigation {
+		implements
+			IXPositionEncoding,
+			ISizeEncoding<T>,
+			IColorEncoding<T>,
+			IRectangleSelection<T>,
+			IShapeSelection<T>,
+			IClickSelection<T>,
+			ISelectionVisualizer<T>,
+			ITooltip,
+			IOverplottingMitigation {
 
 	// input data
 	protected final List<T> data;
@@ -209,7 +217,7 @@ public class ParallelCoordinatesPainter<T> extends ChartPainter
 		// Resolve point size once per frame
 		float basePointSize = this.pointSize;
 		if (Float.isNaN(basePointSize))
-			basePointSize = calculatePointSize(getChartRectangle().getWidth(), getChartRectangle().getHeight());
+			basePointSize = calculatePointSize(getChartRectangle().getWidth(), getChartRectangle().getHeight(), n);
 
 		// Prepare strokes once
 		final BasicStroke stroke = BasicStrokeTools.get(basePointSize, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
@@ -299,9 +307,12 @@ public class ParallelCoordinatesPainter<T> extends ChartPainter
 	 * the provided path.
 	 * </p>
 	 *
-	 * @param g2   the graphics context
-	 * @param pts  array of screen-space points
-	 * @param path reusable path
+	 * @param g2
+	 *            the graphics context
+	 * @param pts
+	 *            array of screen-space points
+	 * @param path
+	 *            reusable path
 	 */
 	private static void drawPolyline(Graphics2D g2, Point2D[] pts, GeneralPath path) {
 		final int len = pts.length;
@@ -322,6 +333,24 @@ public class ParallelCoordinatesPainter<T> extends ChartPainter
 
 	public static float calculatePointSize(double viewWidth, double viewHeight) {
 		return (float) Math.max(1, Math.min(viewWidth, viewHeight) * 0.006);
+	}
+
+	/**
+	 * Combines geometric scaling with item density. Up to 100 items retain the
+	 * geometric width; each tenfold increase above 100 halves that width, down
+	 * to a final minimum of one pixel. Explicit point sizes remain unaffected.
+	 *
+	 * @param viewWidth
+	 *            chart width in pixels
+	 * @param viewHeight
+	 *            chart height in pixels
+	 * @param itemCount
+	 *            number of items drawn
+	 * @return density-adjusted stroke width in pixels
+	 */
+	public static float calculatePointSize(double viewWidth, double viewHeight, int itemCount) {
+		double densityFactor = Math.pow(100.0 / Math.max(100, itemCount), Math.log10(2));
+		return (float) Math.max(1, calculatePointSize(viewWidth, viewHeight) * densityFactor);
 	}
 
 	public void setRectangle(Rectangle2D rectangle) {
@@ -410,13 +439,16 @@ public class ParallelCoordinatesPainter<T> extends ChartPainter
 
 		toolTipString = worldPositionMappingsY.get(dimIndex).toString() + ": ";
 		toolTipString += (MathFunctions.round(worldPositionMappingsY.get(dimIndex).apply(worldCord), 3) + " ");
-//			for (int y = 0; y < worldPositionMappingsY.size(); y++)
-//				toolTipString += (MathFunctions.round(worldPositionMappingsY.get(y).apply(worldCord), 3) + " ");
+		// for (int y = 0; y < worldPositionMappingsY.size(); y++)
+		// toolTipString +=
+		// (MathFunctions.round(worldPositionMappingsY.get(y).apply(worldCord), 3) + "
+		// ");
 
 		StringPainter stringPainter = new StringPainter(toolTipString);
 		stringPainter.setHorizontalStringAlignment(HorizontalStringAlignment.CENTER);
 
-		Rectangle2D rect = ToolTipTools.createToolTipRectangle(getChartRectangle(), p, 50 + toolTipString.length() * 6, 32);
+		Rectangle2D rect = ToolTipTools.createToolTipRectangle(getChartRectangle(), p, 50 + toolTipString.length() * 6,
+				32);
 		stringPainter.setRectangle(rect);
 
 		stringPainter.setBackgroundPaint(ColorTools.setAlpha(Color.DARK_GRAY, 0.5f));
