@@ -130,6 +130,13 @@ public class InfoVisChartPanel extends JPanel implements IToolTipPaintable {
 	protected void paintComponent(Graphics g) {
 		super.paintComponent(g);
 
+		// The first paint can precede the queued componentResized event.
+		if (chartRectangleLayout.getChartRectangle() == null) {
+			updateBounds();
+			if (chartRectangleLayout.getChartRectangle() == null)
+				return;
+		}
+
 		Graphics2D g2 = (Graphics2D) g;
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
