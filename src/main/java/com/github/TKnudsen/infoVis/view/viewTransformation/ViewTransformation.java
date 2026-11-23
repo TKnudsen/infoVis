@@ -1,7 +1,9 @@
 package com.github.TKnudsen.infoVis.view.viewTransformation;
 
 import java.awt.Color;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -35,6 +37,14 @@ public abstract class ViewTransformation<T> {
 	 * some 2D color maps are expensive to compute
 	 */
 	protected Map<T, Color> colorLookup = new HashMap<T, Color>();
+
+	/**
+	 * Listeners notified after the dimensionality-reduction method (and thus the
+	 * embedding and the derived colors) has changed, so every view bound to this
+	 * transformation can refresh. Kept as plain {@link Runnable}s so any view can
+	 * register a refresh action without a dedicated listener type.
+	 */
+	private final List<Runnable> dimRedChangeListeners = new ArrayList<Runnable>();
 
 	public ViewTransformation(Function<Float, Color> colorMapping, BiFunction<Float, Float, Color> colorMapping2D) {
 		this.colorMapping = colorMapping;
@@ -93,5 +103,32 @@ public abstract class ViewTransformation<T> {
 		this.dimRed = dimRed;
 
 		resetViewTransformation();
+
+		for (Runnable listener : new ArrayList<Runnable>(dimRedChangeListeners))
+			listener.run();
+	}
+
+	/**
+	 * Registers a refresh action to be run whenever the dimensionality-reduction
+	 * method changes (see {@link #setDimRedMethod(DimRed)}). Several views can share
+	 * one transformation, so each registers its own refresh here and they all stay in
+	 * sync regardless of which view triggered the switch.
+	 *
+	 * @param listener
+	 *            the refresh action, ignored when null
+	 */
+	public void addDimRedChangeListener(Runnable listener) {
+		if (listener != null)
+			dimRedChangeListeners.add(listener);
+	}
+
+	/**
+	 * Removes a previously registered refresh action.
+	 *
+	 * @param listener
+	 *            the action to remove
+	 */
+	public void removeDimRedChangeListener(Runnable listener) {
+		dimRedChangeListeners.remove(listener);
 	}
 }
