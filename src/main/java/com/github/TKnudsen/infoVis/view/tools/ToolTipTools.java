@@ -22,7 +22,7 @@ import com.github.TKnudsen.infoVis.view.painters.string.StringPainter;
  * Utilities for the creation of tool tips
  * </p>
  *
- * @version 1.05
+ * @version 1.06
  * @since 2016
  */
 public class ToolTipTools {
@@ -30,17 +30,30 @@ public class ToolTipTools {
 		if (context == null || p == null)
 			return null;
 
+		// Prefer placing the box to the left of the pointer (keeps the pointer clear and
+		// reads well near the right edge). If that would overflow the left edge, flip it
+		// to the right of the pointer. Then clamp fully inside the context so the box is
+		// never cut off at either edge; the same left-first/flip logic applies vertically.
+		width = Math.max(0, Math.min(width, context.getWidth()));
+		height = Math.max(0, Math.min(height, context.getHeight()));
 		double xStart = p.getX() - width;
-		if (xStart < 0 && context.getWidth() > width)
-			xStart = Math.min(0, context.getWidth() - width);
+		if (xStart < context.getMinX())
+			xStart = p.getX();
+		xStart = clamp(xStart, context.getMinX(), context.getMaxX() - width);
 
 		double yStart = p.getY() - height;
-		if (yStart < 0 && context.getHeight() > height)
-			yStart = Math.min(0, context.getHeight() - height);
+		if (yStart < context.getMinY())
+			yStart = p.getY();
+		yStart = clamp(yStart, context.getMinY(), context.getMaxY() - height);
 
-		Rectangle2D rect = new Rectangle2D.Double(xStart, yStart, width, height);
+		return new Rectangle2D.Double(xStart, yStart, width, height);
+	}
 
-		return rect;
+	/** Clamps {@code value} to [min, max]; returns min when the range is empty (box wider than context). */
+	private static double clamp(double value, double min, double max) {
+		if (max < min)
+			return min;
+		return Math.max(min, Math.min(max, value));
 	}
 
 

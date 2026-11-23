@@ -148,15 +148,11 @@ public class ScatterPlotPainter<T> extends AbstractScatterPlotPainter<T> {
 			}
 
 			StringPainter stringPainter = new TooltipStringPainter(toolTipString);
-
-			Rectangle2D rect = ToolTipTools.createToolTipRectangle(cr, p, getToolTipWidth(), getToolTipHeight());
-			stringPainter.setRectangle(rect);
-
 			stringPainter.setBackgroundPaint(ColorTools.setAlpha(Color.DARK_GRAY, 0.5f));
 			stringPainter.setFontColor(Color.WHITE);
 			stringPainter.setFontSize(15);
 
-			return stringPainter;
+			return ToolTipTools.createWrappedToolTip(cr, p, toolTipString, stringPainter.getFont());
 
 		} finally {
 			screenPointsLock.readLock().unlock();
