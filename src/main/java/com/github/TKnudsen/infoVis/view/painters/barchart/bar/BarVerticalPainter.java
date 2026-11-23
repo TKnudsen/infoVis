@@ -14,7 +14,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.y.IYPositionEnco
  * Paints a single vertical bar
  * </p>
  *
- * @version 2.04
+ * @version 2.05
  * @since 2016
  */
 public class BarVerticalPainter extends BarPainter implements IYPositionEncoding {
@@ -33,7 +33,11 @@ public class BarVerticalPainter extends BarPainter implements IYPositionEncoding
 		double screenY = positionEncoding.apply(getValue());
 		double minValueScreen = positionEncoding.apply(getMinValue());
 
-		Rectangle2D bar = new Rectangle2D.Double(getChartRectangle().getMinX(), screenY, getChartRectangle().getWidth(),
+		// Origin is the top edge of the bar; with the inverted Y axis a value above the baseline has the
+		// smaller (upper) pixel, a value below it (negative, diverging) the larger. Take the smaller as the
+		// top and the absolute distance as the height.
+		double origin = Math.min(screenY, minValueScreen);
+		Rectangle2D bar = new Rectangle2D.Double(getChartRectangle().getMinX(), origin, getChartRectangle().getWidth(),
 				Math.abs(screenY - minValueScreen));
 
 		return bar;

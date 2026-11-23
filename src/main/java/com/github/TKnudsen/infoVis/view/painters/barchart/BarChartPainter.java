@@ -31,7 +31,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.PositionEncoding
  * Basic bar chart painter
  * </p>
  *
- * @version 2.13
+ * @version 2.14
  * @since 2016
  */
 public abstract class BarChartPainter extends ChartPainter
@@ -40,7 +40,21 @@ public abstract class BarChartPainter extends ChartPainter
 	// external attributes
 	protected List<? extends Number> data = null;
 	protected List<Color> colors;
+	/** The baseline value bars grow from (default 0). With negative data this becomes the diverging axis. */
 	private Number minValue = 0.0;
+	/**
+	 * Whether the baseline is always inside the value domain. True (default) makes the chart diverging
+	 * whenever the data straddles the baseline (e.g. negative values with baseline 0): bars grow to both
+	 * sides of the baseline. False maps the pure data range, ignoring the baseline for the domain.
+	 */
+	private boolean anchorBaselineInDomain = true;
+
+	/** Stroke of the baseline (zero) line drawn when the baseline sits inside the domain (diverging). */
+	private BasicStroke baselineStroke = new BasicStroke(2.0f);
+	/** Paint of the baseline line; null derives a visible default from the foreground. */
+	private Paint baselinePaint = null;
+	/** Whether to draw the baseline line at all (useful to draw it once across overlaid painters). */
+	private boolean drawBaseline = true;
 
 	// visuals
 	private boolean fillBars = true;
@@ -130,8 +144,23 @@ public abstract class BarChartPainter extends ChartPainter
 	protected void initializePositionEncodingFunction() {
 		StatisticsSupport dataStatistics = new StatisticsSupport(data);
 
-		this.positionEncodingFunction = new PositionEncodingFunction(0, dataStatistics.getMax(), 0d, 1d,
-				isInvertedAxis());
+		double dataMin = dataStatistics.getMin();
+		double dataMax = dataStatistics.getMax();
+		double baseline = minValue == null ? 0.0 : minValue.doubleValue();
+		if (!Double.isFinite(dataMin))
+			dataMin = baseline;
+		if (!Double.isFinite(dataMax))
+			dataMax = baseline;
+
+		// Anchor the baseline inside the domain so the chart diverges automatically when the data straddles
+		// it (negative values with baseline 0 -> bars to both sides). For purely positive data this yields
+		// the historical [0, max] domain unchanged; for purely negative data it yields [min, 0].
+		double lower = anchorBaselineInDomain ? Math.min(baseline, dataMin) : dataMin;
+		double upper = anchorBaselineInDomain ? Math.max(baseline, dataMax) : dataMax;
+		if (!(upper > lower))
+			upper = lower + 1.0; // guard a degenerate (empty/constant) range
+
+		this.positionEncodingFunction = new PositionEncodingFunction(lower, upper, 0d, 1d, isInvertedAxis());
 
 		this.positionEncodingFunction.addPositionEncodingFunctionListener(myPositionEncodingFunctionListener);
 	}
@@ -172,6 +201,8 @@ public abstract class BarChartPainter extends ChartPainter
 		if (g2 == null || getChartRectangle() == null) return;
 		super.draw(g2);
 
+		drawBaselineIfInterior(g2);
+
 		if (barPainters != null)
 			for (int i = 0; i < barPainters.size(); i++) {
 				BarPainter barPainter = barPainters.get(i);
@@ -193,6 +224,46 @@ public abstract class BarChartPainter extends ChartPainter
 					g2.draw(barPainter.getBarRectangle());
 				}
 			}
+	}
+
+	/**
+	 * Draws the baseline (e.g. zero) line when it sits strictly inside the value domain, i.e. when the
+	 * chart is diverging. For a one-sided domain (all values on one side of the baseline) nothing is drawn,
+	 * keeping the classic appearance.
+	 */
+	private void drawBaselineIfInterior(Graphics2D g2) {
+		if (!drawBaseline || positionEncodingFunction == null || getChartRectangle() == null)
+			return;
+		Number lowerWorld = positionEncodingFunction.getMinWorldValue();
+		Number upperWorld = positionEncodingFunction.getMaxWorldValue();
+		if (lowerWorld == null || upperWorld == null)
+			return;
+		double lower = lowerWorld.doubleValue();
+		double upper = upperWorld.doubleValue();
+		double baseline = minValue == null ? 0.0 : minValue.doubleValue();
+		double eps = Math.abs(upper - lower) * 1e-6;
+		if (!(baseline > lower + eps && baseline < upper - eps))
+			return;
+
+		java.awt.Stroke oldStroke = g2.getStroke();
+		Paint oldPaint = g2.getPaint();
+		g2.setStroke(baselineStroke);
+		g2.setPaint(baselinePaint != null ? baselinePaint
+				: (getBorderPaint() != null ? getBorderPaint() : Color.LIGHT_GRAY));
+		drawBaseline(g2, positionEncodingFunction.apply(baseline));
+		g2.setStroke(oldStroke);
+		g2.setPaint(oldPaint);
+	}
+
+	/**
+	 * Draws the baseline line at the given value-axis pixel. Orientation-specific: a horizontal chart
+	 * draws a vertical line, a vertical chart a horizontal one. Default: nothing (one-sided charts).
+	 *
+	 * @param g2             the graphics context
+	 * @param valueAxisPixel the pixel position of the baseline along the value axis
+	 */
+	protected void drawBaseline(Graphics2D g2, double valueAxisPixel) {
+		// orientation-specific; overridden by horizontal/vertical painters
 	}
 
 	/**
@@ -414,7 +485,65 @@ public abstract class BarChartPainter extends ChartPainter
 	public void setMinValue(Number minValue) {
 		this.minValue = minValue;
 
+		reconfigure();
+	}
+
+	/** Alias of {@link #setMinValue(Number)}: the value bars grow from and the chart diverges around. */
+	public void setBaselineValue(Number baselineValue) {
+		setMinValue(baselineValue);
+	}
+
+	/** @return whether the baseline is forced inside the value domain (diverging when data straddles it) */
+	public boolean isAnchorBaselineInDomain() {
+		return anchorBaselineInDomain;
+	}
+
+	/**
+	 * Sets whether the baseline is forced inside the value domain. True (default) enables automatic
+	 * diverging; false maps the pure data range.
+	 *
+	 * @param anchorBaselineInDomain the flag
+	 */
+	public void setAnchorBaselineInDomain(boolean anchorBaselineInDomain) {
+		this.anchorBaselineInDomain = anchorBaselineInDomain;
+
+		reconfigure();
+	}
+
+	/** The baseline (zero) line stroke. */
+	public BasicStroke getBaselineStroke() {
+		return baselineStroke;
+	}
+
+	public void setBaselineStroke(BasicStroke baselineStroke) {
+		this.baselineStroke = baselineStroke;
+	}
+
+	/** The baseline (zero) line paint; null derives a visible default. */
+	public Paint getBaselinePaint() {
+		return baselinePaint;
+	}
+
+	public void setBaselinePaint(Paint baselinePaint) {
+		this.baselinePaint = baselinePaint;
+	}
+
+	/** Whether this painter draws the baseline line (set false on all but one of several overlaid painters). */
+	public boolean isDrawBaseline() {
+		return drawBaseline;
+	}
+
+	public void setDrawBaseline(boolean drawBaseline) {
+		this.drawBaseline = drawBaseline;
+	}
+
+	/** Rebuilds the value domain (unless externally supplied), the bar painters, and the current layout. */
+	private void reconfigure() {
+		if (!externalPositionEncodingFunction)
+			initializePositionEncodingFunction();
 		initialize();
+		if (getRectangle() != null)
+			setRectangle(getRectangle());
 	}
 
 	public Paint getSelectionPaint() {

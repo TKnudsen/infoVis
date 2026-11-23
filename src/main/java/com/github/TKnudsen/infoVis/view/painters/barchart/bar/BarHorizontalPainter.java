@@ -14,7 +14,7 @@ import com.github.TKnudsen.infoVis.view.visualChannels.position.x.IXPositionEnco
  * Paints a single horizontal bar
  * </p>
  *
- * @version 2.04
+ * @version 2.05
  * @since 2016
  */
 public class BarHorizontalPainter extends BarPainter implements IXPositionEncoding {
@@ -33,7 +33,10 @@ public class BarHorizontalPainter extends BarPainter implements IXPositionEncodi
 		double screenX = encodingFunction.apply(getValue());
 		double minValueScreen = encodingFunction.apply(getMinValue());
 
-		Rectangle2D bar = new Rectangle2D.Double(minValueScreen, getChartRectangle().getMinY(),
+		// Origin is the left edge of the bar; for a value below the baseline (negative, diverging) that is
+		// the value pixel, otherwise the baseline pixel. Width is the absolute distance between them.
+		double origin = Math.min(screenX, minValueScreen);
+		Rectangle2D bar = new Rectangle2D.Double(origin, getChartRectangle().getMinY(),
 				Math.abs(screenX - minValueScreen), getChartRectangle().getHeight());
 
 		return bar;
