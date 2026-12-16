@@ -444,7 +444,14 @@ public abstract class CategoryLabelingModel implements Function<String, String> 
 		cdo.add(rawCategory, new Date());
 
 		try {
-			FileTools.createDirectory(file.substring(0, file.lastIndexOf("/")));
+			// File's own parent resolution (not a hardcoded "/" split) -- logFileName()
+			// implementations build paths with File.separator, which is "\" on Windows,
+			// so a forward-slash-only split threw StringIndexOutOfBoundsException whenever
+			// the resolved path had no "/" at all. A null parent means the file lives in
+			// the working directory, so there is nothing to create and the write proceeds.
+			String parent = new File(file).getParent();
+			if (parent != null)
+				FileTools.createDirectory(parent);
 		} catch (IOException e) {
 			// Previously fell through to JSONWriter.writeToFile below regardless of this
 			// failure, which made little sense (writing into a directory that may not
@@ -473,7 +480,12 @@ public abstract class CategoryLabelingModel implements Function<String, String> 
 		cdo.removeAttribute(rawCategory);
 
 		try {
-			FileTools.createDirectory(file.substring(0, file.lastIndexOf("/")));
+			// See saveRawCategory: resolve the parent via File (not a "/" split) so a
+			// Windows "\"-separated path does not throw, and a null parent (file in the
+			// working directory) simply skips directory creation.
+			String parent = new File(file).getParent();
+			if (parent != null)
+				FileTools.createDirectory(parent);
 		} catch (IOException e) {
 			// Same reasoning as saveRawCategory above: warn clearly and skip the write
 			// rather than attempting one into a directory that may not exist.
