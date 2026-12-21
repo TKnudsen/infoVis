@@ -25,6 +25,7 @@ import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.CirclePainter;
 import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.RectanglePainter;
 import com.github.TKnudsen.infoVis.view.painters.number.ScorePainter;
 import com.github.TKnudsen.infoVis.view.painters.string.StringPainter;
+import com.github.TKnudsen.infoVis.view.panels.QuadraticPanel;
 import com.github.TKnudsen.infoVis.view.tools.ColorTools;
 import com.github.TKnudsen.infoVis.view.ui.NimbusUITools;
 import com.github.TKnudsen.infoVis.view.ui.Orientation;
@@ -229,27 +230,38 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 				&& availableWidth < panel.getPreferredSize().width + component.getPreferredSize().width)
 			glyphPlacement = GlyphPlacement.Replace;
 
-		// The glyph panel is added directly, not wrapped in a square-forcing panel.
-		// In Replace placement BorderLayout.CENTER stretches the glyph to the full
-		// cell width, which is what makes a HorizontalBar (or a size-encoded bipolar
-		// bar) fill its column. Forcing the glyph square collapses exactly those
-		// width-filling encodings into a small square; glyphs that are meant to be
-		// square (rectangle, dot, donut, vertical bar) keep their 16x16 preferred
-		// size here regardless.
+		// Width-filling encodings (horizontal bars, and any painter supplied through the
+		// size-encoding function such as a bipolar bar) are added directly, so that in
+		// Replace placement BorderLayout.CENTER stretches them across the whole column.
+		// Every other glyph is meant to be square (rectangle, heat map, dot, donut,
+		// bipolar rectangle, vertical bar, and the missing-value swatch); those are
+		// wrapped in a QuadraticPanel so a wide glyph-only cell keeps them square and
+		// centered instead of stretching them into a bar.
+		boolean fillsWidth = sizeEncodingChartPanelFunction != null || glyphType == Glyph.HorizontalBar;
+		JComponent glyphComponent;
+		if (fillsWidth) {
+			glyphComponent = panel;
+		} else {
+			QuadraticPanel quadratic = new QuadraticPanel(panel);
+			quadratic.setPreferredSize(panel.getPreferredSize());
+			quadratic.setBackground(component.getBackground());
+			glyphComponent = quadratic;
+		}
+
 		switch (glyphPlacement) {
 			case Left :
 				cell.add(component, BorderLayout.CENTER);
-				cell.add(panel, BorderLayout.WEST);
+				cell.add(glyphComponent, BorderLayout.WEST);
 				break;
 			case Right :
 				cell.add(component, BorderLayout.CENTER);
-				cell.add(panel, BorderLayout.EAST);
+				cell.add(glyphComponent, BorderLayout.EAST);
 				break;
 			case Replace :
-				cell.add(panel, BorderLayout.CENTER);
+				cell.add(glyphComponent, BorderLayout.CENTER);
 				break;
 			default :
-				cell.add(panel, BorderLayout.CENTER);
+				cell.add(glyphComponent, BorderLayout.CENTER);
 		}
 
 		return cell;
