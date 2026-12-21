@@ -1,6 +1,7 @@
 package com.github.TKnudsen.infoVis.view.interaction.handlers;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.function.Function;
@@ -17,7 +18,7 @@ import com.github.TKnudsen.ComplexDataObject.model.io.parsers.objects.BooleanPar
  * loading/saving per-element filter status to/from JSON.
  * </p>
  *
- * @version 1.0
+ * @version 1.01
  */
 public class FilterStatusHandlers {
 
@@ -46,24 +47,28 @@ public class FilterStatusHandlers {
 	}
 
 	/**
+	 * Loads a saved status snapshot. Identifiers absent from the snapshot remain
+	 * included. Loading errors are reported before a predicate is returned.
+	 *
 	 * @param <T>        t
 	 * @param elements   elements
 	 * @param identifyer identifier
 	 * @param fileName   file
 	 * @return predicate
+	 * @throws UncheckedIOException if the snapshot cannot be read or contains no object
 	 */
 	public static <T> Predicate<T> loadFilterStatus(Collection<T> elements, Function<T, String> identifyer,
 			String fileName) {
 		BooleanParser booleanParser = new BooleanParser();
 
-		ComplexDataObject tmp = null;
+		ComplexDataObject cdo;
 		try {
-			tmp = JSONLoader.loadFromFile(fileName, false);
+			cdo = JSONLoader.loadFromFile(fileName, false);
+			if (cdo == null)
+				throw new IOException("Filter status snapshot contains no object");
 		} catch (IOException e) {
-			e.printStackTrace();
+			throw new UncheckedIOException("Could not load filter status from " + fileName, e);
 		}
-
-		ComplexDataObject cdo = tmp;
 
 		return t -> {
 			Object b = cdo.getAttribute(identifyer.apply(t));
