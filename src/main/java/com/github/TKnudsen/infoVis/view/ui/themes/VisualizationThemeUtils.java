@@ -44,9 +44,9 @@ import javax.swing.border.EtchedBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.border.MatteBorder;
 import javax.swing.border.TitledBorder;
-import javax.swing.plaf.UIResource;
 import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.FontUIResource;
+import javax.swing.plaf.UIResource;
 import javax.swing.table.JTableHeader;
 import javax.swing.text.JTextComponent;
 
@@ -257,7 +257,9 @@ public final class VisualizationThemeUtils {
 				// Push children onto stack (reverse order for natural traversal)
 				if (c instanceof Container) {
 					Container container = (Container) c;
-					Component[] children = container.getComponents();
+					// Menu items live in a popup, outside JMenu's normal children.
+					Component[] children = c instanceof JMenu menu
+							? new Component[] { menu.getPopupMenu() } : container.getComponents();
 					for (int i = children.length - 1; i >= 0; i--) {
 						if (children[i] != null) {
 							stack.push(children[i]);

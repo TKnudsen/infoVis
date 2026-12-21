@@ -18,7 +18,7 @@ import javax.swing.plaf.FontUIResource;
  * and feel. Only defaults owned by this bridge are restored when switching.
  * </p>
  *
- * @version 1.0
+ * @version 1.01
  * @since 2026
  */
 final class SwingThemeSupport {
@@ -64,6 +64,9 @@ final class SwingThemeSupport {
 			for (Window window : Window.getWindows()) {
 				if (!window.isDisplayable()) continue;
 				SwingUtilities.updateComponentTreeUI(window);
+				// Nimbus delegates can retain derived colors despite updated defaults.
+				// Adopt the palette for UI-owned properties, preserving explicit styling.
+				VisualizationThemeUtils.applyThemeRecursively(window, theme, false);
 				window.invalidate();
 				window.validate();
 				window.repaint();
