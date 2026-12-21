@@ -1,9 +1,9 @@
 package com.github.TKnudsen.infoVis.view.panels.regression;
 
-import com.github.TKnudsen.infoVis.view.panels.scatterplot.ScatterPlot;
-import com.github.TKnudsen.infoVis.view.panels.scatterplot.ScatterPlots;
-
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
 import java.awt.geom.Rectangle2D;
@@ -14,6 +14,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.SwingUtilities;
 
 import org.junit.Test;
+
+import com.github.TKnudsen.infoVis.view.panels.scatterplot.ScatterPlot;
+import com.github.TKnudsen.infoVis.view.panels.scatterplot.ScatterPlots;
 
 /**
  * Numerical, mapping-lifecycle and viewport regressions for optional attachments.

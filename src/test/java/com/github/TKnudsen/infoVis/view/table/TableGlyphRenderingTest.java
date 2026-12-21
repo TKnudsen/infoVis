@@ -1,13 +1,25 @@
 package com.github.TKnudsen.infoVis.view.table;
 
-import static org.junit.Assert.*;
-import org.junit.Test;
-import java.awt.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
-import java.util.List;
-import javax.swing.*;
+
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
+
+import org.junit.Test;
+
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
 
 /**

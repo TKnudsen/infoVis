@@ -2,7 +2,6 @@ package com.github.TKnudsen.infoVis.view.painters.barchart;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.Paint;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;

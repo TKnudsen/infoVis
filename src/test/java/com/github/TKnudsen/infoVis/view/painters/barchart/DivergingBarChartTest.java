@@ -1,10 +1,15 @@
 package com.github.TKnudsen.infoVis.view.painters.barchart;
 
-import static org.junit.Assert.*;
-import org.junit.Test;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
 import java.awt.Color;
 import java.awt.geom.Rectangle2D;
 import java.util.List;
+
+import org.junit.Test;
+
 import com.github.TKnudsen.infoVis.view.visualChannels.position.PositionEncodingFunction;
 
 /**

@@ -1,16 +1,27 @@
 package com.github.TKnudsen.infoVis.view.panels.treemap;
 
-import static org.junit.Assert.*;
-import java.awt.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.Test;
+
 import com.github.TKnudsen.infoVis.view.interaction.AggregatePointSelection;
 import com.github.TKnudsen.infoVis.view.interaction.handlers.HighlightHandler;
-import com.github.TKnudsen.infoVis.view.painters.treemap.*;
+import com.github.TKnudsen.infoVis.view.painters.treemap.TreemapMetric;
+import com.github.TKnudsen.infoVis.view.painters.treemap.TreemapNode;
+import com.github.TKnudsen.infoVis.view.painters.treemap.TreemapPainter;
+import com.github.TKnudsen.infoVis.view.painters.treemap.TreemapValues;
+
 import de.javagl.selection.SelectionModels;
 
 /**

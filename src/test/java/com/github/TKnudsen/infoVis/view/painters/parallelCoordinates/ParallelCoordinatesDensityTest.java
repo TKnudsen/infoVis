@@ -1,6 +1,7 @@
 package com.github.TKnudsen.infoVis.view.painters.parallelCoordinates;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+
 import org.junit.Test;
 
 /**

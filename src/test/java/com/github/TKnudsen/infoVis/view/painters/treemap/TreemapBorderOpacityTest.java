@@ -1,6 +1,6 @@
 package com.github.TKnudsen.infoVis.view.painters.treemap;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
