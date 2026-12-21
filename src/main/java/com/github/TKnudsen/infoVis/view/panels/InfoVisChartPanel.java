@@ -215,7 +215,7 @@ public class InfoVisChartPanel extends JPanel implements IToolTipPaintable {
 		}
 
 		// Component readiness check
-		if (!isDisplayable() || getWidth() <= 0 || getHeight() <= 0) {
+		if (getWidth() <= 0 || getHeight() <= 0) {
 			return;
 		}
 
@@ -271,7 +271,11 @@ public class InfoVisChartPanel extends JPanel implements IToolTipPaintable {
 		BufferedImage bi = new BufferedImage(w, h, BufferedImage.TRANSLUCENT);
 
 		Graphics2D g = bi.createGraphics();
-		this.paint(g);
+		try {
+			this.paint(g);
+		} finally {
+			g.dispose();
+		}
 
 		return bi;
 	}
