@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: >-
+  If you use infoVis, please cite this software using the metadata below.
+type: software
+title: "infoVis: A Java Library for Information Visualization"
+version: "0.1.1"
+authors:
+  - family-names: "Bernard"
+    given-names: "Juergen"
+  - name: "infoVis contributors"
+abstract: >-
+  infoVis is a Java library for building interactive information visualizations.
+  It provides reusable chart painters, panels, and interaction handlers,
+  including bar charts, scatterplots, parallel coordinates, treemaps, tables, and
+  time-series views, built on Java2D and Swing, with theming, selection, and
+  filtering support. The library builds on ComplexDataObject.
+license: Apache-2.0
+repository-code: "https://github.com/TKnudsen/infoVis"
+url: "https://github.com/TKnudsen/infoVis"
+keywords:
+  - Java
+  - information visualization
+  - visual analytics
+  - charts
+  - interactive visualization
+  - Swing
+  - research software
