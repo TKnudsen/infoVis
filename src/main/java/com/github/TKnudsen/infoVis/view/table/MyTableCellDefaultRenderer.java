@@ -19,7 +19,6 @@ import javax.swing.table.DefaultTableCellRenderer;
 
 import com.github.TKnudsen.ComplexDataObject.model.tools.MathFunctions;
 import com.github.TKnudsen.infoVis.view.painters.ChartPainter;
-import com.github.TKnudsen.infoVis.view.panels.QuadraticPanel;
 import com.github.TKnudsen.infoVis.view.painters.bufferedImage.BufferedImagePainter;
 import com.github.TKnudsen.infoVis.view.painters.donutchart.DonutChartPainter;
 import com.github.TKnudsen.infoVis.view.painters.glyph.primitives.CirclePainter;
@@ -230,25 +229,27 @@ public class MyTableCellDefaultRenderer extends DefaultTableCellRenderer {
 				&& availableWidth < panel.getPreferredSize().width + component.getPreferredSize().width)
 			glyphPlacement = GlyphPlacement.Replace;
 
-		// Keep size encodings square and centered even in wide glyph-only cells.
-		QuadraticPanel glyphPanel = new QuadraticPanel(panel);
-		glyphPanel.setPreferredSize(panel.getPreferredSize());
-		glyphPanel.setBackground(component.getBackground());
-
+		// The glyph panel is added directly, not wrapped in a square-forcing panel.
+		// In Replace placement BorderLayout.CENTER stretches the glyph to the full
+		// cell width, which is what makes a HorizontalBar (or a size-encoded bipolar
+		// bar) fill its column. Forcing the glyph square collapses exactly those
+		// width-filling encodings into a small square; glyphs that are meant to be
+		// square (rectangle, dot, donut, vertical bar) keep their 16x16 preferred
+		// size here regardless.
 		switch (glyphPlacement) {
 			case Left :
 				cell.add(component, BorderLayout.CENTER);
-				cell.add(glyphPanel, BorderLayout.WEST);
+				cell.add(panel, BorderLayout.WEST);
 				break;
 			case Right :
 				cell.add(component, BorderLayout.CENTER);
-				cell.add(glyphPanel, BorderLayout.EAST);
+				cell.add(panel, BorderLayout.EAST);
 				break;
 			case Replace :
-				cell.add(glyphPanel, BorderLayout.CENTER);
+				cell.add(panel, BorderLayout.CENTER);
 				break;
 			default :
-				cell.add(glyphPanel, BorderLayout.CENTER);
+				cell.add(panel, BorderLayout.CENTER);
 		}
 
 		return cell;
