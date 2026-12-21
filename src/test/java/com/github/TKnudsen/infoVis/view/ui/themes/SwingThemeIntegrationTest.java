@@ -1,6 +1,8 @@
 package com.github.TKnudsen.infoVis.view.ui.themes;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -9,7 +11,23 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 
 import javax.imageio.ImageIO;
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.JSpinner;
+import javax.swing.JSplitPane;
+import javax.swing.JTable;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
@@ -24,7 +42,7 @@ import com.github.TKnudsen.infoVis.view.ui.themes.VisualizationThemeManager.Them
  * including numeric editors, selection state and preservation of data models.
  * </p>
  *
- * @version 1.0
+ * @version 1.01
  * @since 2026
  */
 public class SwingThemeIntegrationTest {
@@ -122,6 +140,43 @@ public class SwingThemeIntegrationTest {
 				assertEquals(Color.BLACK, frame.getJMenuBar().getMenu(0).getForeground());
 				assertEquals("Nimbus Dark", frame.getJMenuBar().getMenu(1).getItem(0).getText());
 			} finally { frame.dispose(); }
+		});
+	}
+
+	@Test
+	public void existingMenuTreeAdoptsPaletteAndPreservesExplicitColors() throws Exception {
+		onEdt(() -> {
+			var manager = VisualizationThemeManager.getInstance();
+			manager.setThemePreset(ThemePreset.CLASSIC, false);
+			var frame = new com.github.TKnudsen.infoVis.view.frames.SVGFrame("Menu palette regression");
+			try {
+				JMenu root = frame.getJMenuBar().getMenu(0);
+				JMenu nested = new JMenu("Nested");
+				JMenuItem item = new JMenuItem("Action");
+				JMenuItem custom = new JMenuItem("Explicit warning");
+				custom.setForeground(Color.RED);
+				nested.add(item);
+				nested.add(custom);
+				root.add(nested);
+				JLabel severity = new JLabel("Warning");
+				severity.setForeground(Color.ORANGE);
+				frame.add(severity);
+				frame.pack();
+				for (ThemePreset preset : new ThemePreset[] { ThemePreset.NIMBUS_UI_TOOLS,
+						ThemePreset.NIMBUS_LIGHT, ThemePreset.CLASSIC, ThemePreset.NIMBUS_LIGHT }) {
+					manager.setThemePreset(preset, true);
+					Color foreground = manager.getTheme().getFontColor();
+					for (int i = 0; i < frame.getJMenuBar().getMenuCount(); i++) {
+						assertEquals(foreground, frame.getJMenuBar().getMenu(i).getForeground());
+					}
+					assertEquals(foreground, nested.getForeground());
+					assertEquals(foreground, item.getForeground());
+					assertEquals(Color.RED, custom.getForeground());
+					assertEquals(Color.ORANGE, severity.getForeground());
+				}
+			} finally {
+				frame.dispose();
+			}
 		});
 	}
 
