@@ -2,13 +2,20 @@ package com.github.TKnudsen.infoVis.view.interaction.handlers;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
 
 import com.github.TKnudsen.infoVis.view.interaction.event.FilterChangedEvent;
 import com.github.TKnudsen.infoVis.view.interaction.event.FilterStatusListener;
 
 /**
- * @version 1.04
+ * <p>
+ * Combines live filter predicates using AND and broadcasts changes to registered
+ * listeners. Mutable filters must route their change events to this handler or
+ * explicitly request a refresh.
+ * </p>
+ *
+ * @version 1.05
  * @since 2018
  */
 public class FilterStatusHandler<T> implements FilterStatusListener<T>, Predicate<T> {
@@ -18,11 +25,15 @@ public class FilterStatusHandler<T> implements FilterStatusListener<T>, Predicat
 	private final List<FilterStatusListener<T>> filterStatusListeners = new ArrayList<FilterStatusListener<T>>();
 
 	/**
-	 * predicates are filter
+	 * Registers a predicate and broadcasts the combined status. Re-registering an
+	 * existing predicate moves it to the end of the evaluation order and also
+	 * broadcasts, allowing callers to refresh mutable criteria.
 	 * 
-	 * @param predicate predicate
+	 * @param predicate predicate; must not be null
+	 * @throws NullPointerException if the predicate is null
 	 */
 	public void addFilter(Predicate<T> predicate) {
+		Objects.requireNonNull(predicate, "predicate");
 		this.filters.remove(predicate);
 
 		this.filters.add(predicate);
@@ -31,12 +42,18 @@ public class FilterStatusHandler<T> implements FilterStatusListener<T>, Predicat
 	}
 
 	public void removeFilter(Predicate<T> predicate) {
-		this.filters.remove(predicate);
-
-		handleFilterStatusChange();
+		if (this.filters.remove(predicate))
+			handleFilterStatusChange();
 	}
 
+	/**
+	 * Registers a listener once, moving it to the end on re-registration.
+	 *
+	 * @param listener listener; must not be null
+	 * @throws NullPointerException if the listener is null
+	 */
 	public void addFilterStatusListener(FilterStatusListener<T> listener) {
+		Objects.requireNonNull(listener, "listener");
 		this.filterStatusListeners.remove(listener);
 
 		this.filterStatusListeners.add(listener);
