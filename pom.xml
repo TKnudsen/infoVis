@@ -105,24 +105,9 @@
 			<version>0.3.1-SNAPSHOT</version>
 		</dependency>
 		<dependency>
-			<groupId>de.javagl.LayoutAnalyzer</groupId>
-			<artifactId>core</artifactId>
-			<version>0.4.1-SNAPSHOT</version>
-		</dependency>
-		<dependency>
-			<groupId>de.javagl.LayoutAnalyzer</groupId>
-			<artifactId>ui</artifactId>
-			<version>0.4.1-SNAPSHOT</version>
-		</dependency>
-		<dependency>
 			<groupId>de.javagl</groupId>
 			<artifactId>geom</artifactId>
 			<version>0.0.1</version>
-		</dependency>
-		<dependency>
-			<groupId>de.javagl</groupId>
-			<artifactId>swing-tasks</artifactId>
-			<version>0.0.3</version>
 		</dependency>
 		<dependency>
 			<groupId>de.javagl</groupId>
@@ -138,11 +123,6 @@
 			<groupId>nz.ac.waikato.cms.weka</groupId>
 			<artifactId>weka-stable</artifactId>
 			<version>3.8.6</version>
-		</dependency>
-		<dependency>
-			<groupId>com.github.tknudsen</groupId>
-			<artifactId>graph-layouts</artifactId>
-			<version>0.0.1-SNAPSHOT</version>
 		</dependency>
 	</dependencies>
 	<build>
