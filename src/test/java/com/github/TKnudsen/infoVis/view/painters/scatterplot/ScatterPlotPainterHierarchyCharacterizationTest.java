@@ -9,11 +9,17 @@ import java.awt.Point;
 import java.awt.geom.Rectangle2D;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 
 import org.junit.Test;
+
+import com.github.TKnudsen.infoVis.view.gpu.GPURendererJOGLIndexed;
+import com.jogamp.opengl.GL3;
+import com.jogamp.opengl.GLAutoDrawable;
 
 /**
  * <p>
@@ -216,5 +222,90 @@ public class ScatterPlotPainterHierarchyCharacterizationTest {
 		Color color = captureAddPointToGPUColor(painter, new RecordingRenderer(), "gpuRenderer");
 		assertEquals(painter.getPaint(), color);
 		assertTrue(painter.getPaint() instanceof Color);
+	}
+
+	@Test
+	public void indexedGpuRetainsSelectionAndHighlightingInDataOrder() throws Exception {
+		assertIndexedGpuMarkers(false);
+	}
+
+	@Test
+	public void indexedGpuDefersSelectionAndHighlightingWhenRequested() throws Exception {
+		assertIndexedGpuMarkers(true);
+	}
+
+	private static void assertIndexedGpuMarkers(boolean drawSelectedLast) throws Exception {
+		List<Float> positions = new ArrayList<>();
+		List<Color> colors = new ArrayList<>();
+		class RecordingRenderer extends GPURendererJOGLIndexed {
+			@Override
+			public void beginFrame(GLAutoDrawable drawable) {
+			}
+
+			@Override
+			public void updateProjectionMatrix(int width, int height, double minX, double maxX,
+					double minY, double maxY) {
+			}
+
+			@Override
+			public void clear() {
+				positions.clear();
+				colors.clear();
+			}
+
+			@Override
+			public void render(float pointSize) {
+			}
+
+			@Override
+			public void addPointSprite(float x, float y, float size, Color color) {
+				positions.add(x);
+				colors.add(color);
+			}
+		}
+		class RecordingPainter extends ScatterPlotIndexedGPUPainter<Integer> {
+			RecordingPainter() {
+				super(List.of(0, 1, 2, 3), value -> Color.GREEN, Integer::doubleValue, Integer::doubleValue);
+				gpuRendererInitialized = true;
+			}
+
+			@Override
+			protected void readbackToImage(GL3 gl, int width, int height) {
+				// Record the actual GPU submission path without requiring a native GL context.
+			}
+		}
+		var painter = new RecordingPainter();
+		painter.setSelectedFunction(value -> value == 0 || value == 2);
+		painter.setHighlightedFunction(value -> value == 1 || value == 2);
+		painter.setSelectionPaint(Color.RED);
+		painter.setHighlightPaint(Color.BLUE);
+		painter.setDrawSelectedLast(drawSelectedLast);
+		Field renderer = ScatterPlotIndexedGPUPainter.class.getDeclaredField("gpuRenderer");
+		renderer.setAccessible(true);
+		renderer.set(painter, new RecordingRenderer());
+		painter.setRectangle(new Rectangle2D.Double(0, 0, 200, 200));
+		GL3 gl = (GL3) Proxy.newProxyInstance(GL3.class.getClassLoader(), new Class<?>[] { GL3.class },
+				(proxy, method, args) -> switch (method.getName()) {
+					case "isGL3" -> true;
+					case "getGL3" -> proxy;
+					case "glViewport", "glClearColor", "glClear" -> null;
+					default -> throw new AssertionError("Unexpected GL call: " + method.getName());
+				});
+		GLAutoDrawable drawable = (GLAutoDrawable) Proxy.newProxyInstance(GLAutoDrawable.class.getClassLoader(),
+				new Class<?>[] { GLAutoDrawable.class }, (proxy, method, args) -> switch (method.getName()) {
+					case "getGL" -> gl;
+					case "getSurfaceWidth", "getSurfaceHeight" -> 200;
+					default -> throw new AssertionError("Unexpected drawable call: " + method.getName());
+				});
+		painter.displayGL(drawable, new Rectangle2D.Double(0, 0, 200, 200));
+		if (drawSelectedLast) {
+			assertEquals(List.of(3f, 0f, 0f, 1f, 1f, 2f, 2f, 2f), positions);
+			assertEquals(List.of(Color.GREEN, Color.RED, Color.GREEN, Color.BLUE, Color.GREEN,
+					Color.BLUE, Color.RED, Color.GREEN), colors);
+		} else {
+			assertEquals(List.of(0f, 0f, 1f, 1f, 2f, 2f, 2f, 3f), positions);
+			assertEquals(List.of(Color.RED, Color.GREEN, Color.BLUE, Color.GREEN, Color.BLUE,
+					Color.RED, Color.GREEN, Color.GREEN), colors);
+		}
 	}
 }

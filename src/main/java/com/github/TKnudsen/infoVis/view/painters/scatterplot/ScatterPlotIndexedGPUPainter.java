@@ -145,11 +145,13 @@ public class ScatterPlotIndexedGPUPainter<T> extends AbstractGPUScatterPlotPaint
 				? calculatePointSize(chartRectangle.getWidth(), chartRectangle.getHeight())
 				: getPointSize();
 
-		// First pass: everything neither selected nor highlighted
+		// Draw in data order, or defer selected and highlighted points to the second pass.
 		for (T t : data) {
-			if (isDrawSelectedLast() && (isSelected(t) || isHighlighted(t)))
+			boolean selected = isSelected(t);
+			boolean highlighted = isHighlighted(t);
+			if (isDrawSelectedLast() && (selected || highlighted))
 				continue;
-			addPointToGPU(t, defaultPointSize, false, false);
+			addPointToGPU(t, defaultPointSize, selected, highlighted);
 		}
 
 		// Second pass: selected/highlighted points on top
