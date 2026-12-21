@@ -1,12 +1,20 @@
 package com.github.TKnudsen.infoVis.view.table;
 
-import static org.junit.Assert.*;
-import org.junit.Test;
-import java.awt.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Component;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
-import javax.swing.*;
-import javax.swing.table.*;
+
+import javax.swing.JPanel;
+import javax.swing.JTable;
+import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableColumnModel;
+import javax.swing.table.TableColumn;
+
+import org.junit.Test;
 
 /**
  * <p>

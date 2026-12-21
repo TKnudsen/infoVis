@@ -1,10 +1,16 @@
 package com.github.TKnudsen.infoVis.view.tools;
 
-import static org.junit.Assert.*;
-import org.junit.Test;
-import java.awt.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Color;
+import java.awt.Point;
 import java.awt.geom.Rectangle2D;
 import java.util.List;
+
+import org.junit.Test;
+
 import com.github.TKnudsen.infoVis.view.painters.scatterplot.ScatterPlotPainter;
 import com.github.TKnudsen.infoVis.view.painters.string.StringPainter;
 

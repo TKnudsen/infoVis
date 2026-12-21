@@ -1,10 +1,15 @@
 package com.github.TKnudsen.infoVis.view.panels.treemap;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
 import java.awt.Color;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+
 import org.junit.Test;
+
 import com.github.TKnudsen.infoVis.view.painters.treemap.TreemapDepthColors;
 
 /**

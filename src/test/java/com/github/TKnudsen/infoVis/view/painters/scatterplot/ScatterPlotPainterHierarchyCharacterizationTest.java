@@ -41,6 +41,8 @@ import org.junit.Test;
  * while the sprite/CPU painters fell back to {@code getPaint()}; all three
  * now agree.</li>
  * </ul>
+ *
+ * @version 1.01
  */
 public class ScatterPlotPainterHierarchyCharacterizationTest {
 
@@ -149,10 +151,17 @@ public class ScatterPlotPainterHierarchyCharacterizationTest {
 		field.setAccessible(true);
 		field.set(painter, gpuRendererStub);
 
-		Method addPointToGPU = painter.getClass().getDeclaredMethod("addPointToGPU", Object.class, double.class,
-				boolean.class);
+		boolean indexed = painter instanceof ScatterPlotIndexedGPUPainter<?>;
+		Class<?>[] parameterTypes = indexed
+				? new Class<?>[] { Object.class, double.class, boolean.class, boolean.class }
+				: new Class<?>[] { Object.class, double.class, boolean.class };
+		Method addPointToGPU = painter.getClass().getDeclaredMethod("addPointToGPU", parameterTypes);
 		addPointToGPU.setAccessible(true);
-		addPointToGPU.invoke(painter, TWO_POINTS.get(0), 3.0, false);
+		if (indexed) {
+			addPointToGPU.invoke(painter, TWO_POINTS.get(0), 3.0, false, false);
+		} else {
+			addPointToGPU.invoke(painter, TWO_POINTS.get(0), 3.0, false);
+		}
 
 		Field captured = gpuRendererStub.getClass().getDeclaredField("captured");
 		captured.setAccessible(true);
